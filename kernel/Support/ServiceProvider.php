@@ -122,9 +122,13 @@ abstract class ServiceProvider
      */
     public function commands($commands)
     {
-        $commands = is_array($commands) ? $commands : func_get_args();
+        if ($this->app->commandsAreCached()) {
+            return;
+        }
 
-        ConsoleApp::starting(function ($consoleApp) use ($commands) {
+        $commands = \is_array($commands) ? $commands : \func_get_args();
+
+        ConsoleApp::starting(static function ($consoleApp) use ($commands): void {
             $consoleApp->resolveCommands($commands);
         });
     }

@@ -136,21 +136,17 @@ class ConsoleServiceProvider extends ServiceProvider implements DeferrableProvid
 
     public function registerCommand(string $abstract): void
     {
-        $commands = \array_intersect(
-            $this->app::isDevEnv() ? \array_merge(
-                $this->commands,
-                $this->devCommands
-            ) : $this->commands,
-            [$abstract]
-        );
+        $command = \array_search($abstract, $this->commands, true);
 
-        if ($commands === []) {
-            throw new \InvalidArgumentException(
-                'Unknown console command binding [' . $abstract . '].'
-            );
+        if (false === $command && $this->app::isDevEnv()) {
+            $command = \array_search($abstract, $this->devCommands, true);
         }
 
-        $this->registerCommands($commands);
+        if (false === $command) {
+            throw new \InvalidArgumentException('Unknown console command binding [' . $abstract . '].');
+        }
+
+        $this->{'register' . $command . 'Command'}();
     }
 
     /**
