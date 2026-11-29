@@ -41,6 +41,7 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
     public const EVENTS_PHP = 'events.php';
     public const OBSERVERS_PHP = 'observers.php';
     public const COMMANDS_PHP = 'commands.php';
+    public const COMMANDS_BINDINGS_PHP = 'commands-bindings.php';
     public const TAGGED_CACHE_TTL_CAP_SECONDS = 7200;
 
     /**
@@ -1682,6 +1683,14 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
     public function getCachedCommandsPath(): string
     {
         return $this->bootstrapPath('cache' . DIRECTORY_SEPARATOR . static::COMMANDS_PHP);
+    }
+
+    /**
+     * Get the path to the cache file of the lazy console bindings.
+     */
+    public function getCachedCommandsBindingsPath(): string
+    {
+        return $this->bootstrapPath('cache' . DIRECTORY_SEPARATOR . static::COMMANDS_BINDINGS_PHP);
     }
 
     public static function getCachedFileContentsFromMemory(string $fileName): ?array

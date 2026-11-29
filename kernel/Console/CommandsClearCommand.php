@@ -42,6 +42,7 @@ class CommandsClearCommand extends Command
     public function handle(): void
     {
         $this->files->delete($this->app->getCachedCommandsPath());
+        $this->files->delete($this->app->getCachedCommandsBindingsPath());
 
         $this->app::setBootstrapCacheFiles($this->app->bootstrapPath('cache'));
 

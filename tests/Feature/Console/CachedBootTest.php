@@ -72,6 +72,8 @@ PHP);
             'bound' => [false, false, false],
             'commandsCached' => false,
             'queueWorkListed' => true,
+            // without the commands cache the console providers are registered directly
+            'commandBindings' => 0,
         ], $this->runStep('serve'));
     }
 
@@ -90,6 +92,7 @@ PHP);
         $this->assertFileExists($this->dir . '/bootstrap/cache/config.php');
         $this->assertFileExists($this->dir . '/bootstrap/cache/routes-v8.php');
         $this->assertDirectoryExists($this->dir . '/bootstrap/cache/autowiring');
+        $this->assertFileExists($this->dir . '/bootstrap/cache/commands-bindings.php');
 
         // The config file changes after caching: the app keeps serving the cached value.
         $this->writeConfig('changed-after-cache');
@@ -102,6 +105,7 @@ PHP);
             'bound' => [false, false, false],
             'commandsCached' => true,
             'queueWorkListed' => true,
+            'commandBindings' => 47,
         ], $this->runStep('serve'));
     }
 
@@ -120,6 +124,21 @@ PHP);
         $this->assertTrue($result['routesCached']);
         $this->assertSame('from-file', $result['probe']);
         $this->assertSame([200, 'item:5'], $result['responses']['/items/5']);
+    }
+
+    public function test_a_commands_cache_without_the_bindings_file_still_builds_the_lazy_bindings(): void
+    {
+        $this->runStep('cache');
+
+        // as left by commands:cache before it stored the bindings
+        \unlink($this->dir . '/bootstrap/cache/commands-bindings.php');
+        \unlink($this->dir . '/bootstrap/cache/merged-cached-files.php');
+
+        $result = $this->runStep('serve');
+
+        $this->assertTrue($result['commandsCached']);
+        $this->assertTrue($result['queueWorkListed']);
+        $this->assertSame(47, $result['commandBindings']);
     }
 
     public function test_pre_registering_every_binding_keeps_requests_working(): void

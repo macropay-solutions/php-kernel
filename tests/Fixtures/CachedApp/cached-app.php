@@ -47,4 +47,8 @@ echo \json_encode([
     'bound' => [$app->bound('db'), $app->bound('cache'), $app->bound('queue')],
     'commandsCached' => $app->commandsAreCached(),
     'queueWorkListed' => \array_key_exists('queue:work', $app->make(ConsoleKernelContract::class)->all()),
+    'commandBindings' => \count(\array_filter(
+        $app->getAvailableBindings(),
+        static fn(string $resolver): bool => \str_starts_with($resolver, '__call')
+    )),
 ]);

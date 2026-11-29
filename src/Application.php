@@ -1356,18 +1356,33 @@ class Application extends Container implements ApplicationContract
 
     protected function registerLazyAvailableBindings(): void
     {
-        foreach ((new MigrationServiceProvider($this))->provides() as $key) {
-            $this->availableBindings[$key] = 'registerMigrationServiceProvider';
-        }
-
-        foreach ($this->consoleProvider->provides() as $key) {
-            $this->availableBindings[$key] = '__call' . \hash('xxh3', $key);
-        }
+        $this->availableBindings += (static::getCachedFileContentsFromMemory(static::COMMANDS_BINDINGS_PHP)
+            ?? (static::issetBootstrapCacheFileKey(static::COMMANDS_BINDINGS_PHP) ?
+                require $this->getCachedCommandsBindingsPath() :
+                $this->getLazyAvailableBindings()));
 
         if (static::$isDevEnv) {
             $this->configure('database');
             $this->registerDevConsoleProviders();
         }
+    }
+
+    /**
+     * The console bindings registered on demand: the migration ones and one per command of the console provider.
+     */
+    public function getLazyAvailableBindings(): array
+    {
+        $bindings = [];
+
+        foreach ((new MigrationServiceProvider($this))->provides() as $key) {
+            $bindings[$key] = 'registerMigrationServiceProvider';
+        }
+
+        foreach ($this->consoleProvider->provides() as $key) {
+            $bindings[$key] = '__call' . \hash('xxh3', $key);
+        }
+
+        return $bindings;
     }
 
     protected function registerDevConsoleProviders(): void

@@ -77,6 +77,11 @@ class CommandsCacheCommand extends Command
             ) . ';'
         );
 
+        \file_put_contents(
+            $this->app->getCachedCommandsBindingsPath(),
+            '<?php return ' . \var_export($this->app->getLazyAvailableBindings(), true) . ';'
+        );
+
         $this->info('Commands cached successfully.');
     }
 }
