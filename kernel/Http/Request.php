@@ -257,7 +257,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
             && [] !== ($allRequest = $this->request->all())
             && static::hasKeyCollision($allQuery, $allRequest)
         ) {
-            return new HttpRequestException('A field was sent both in query and body.');
+            return new HttpRequestException('A field was sent both in query and body.', code: 400);
         }
 
         if (
@@ -268,7 +268,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
                 \array_replace_recursive($allQuery, $allRequest ?? $this->request->all())
             )
         ) {
-            return new HttpRequestException('A field was sent both as a value and as a file.');
+            return new HttpRequestException('A field was sent both as a value and as a file.', code: 400);
         }
 
         return null;
