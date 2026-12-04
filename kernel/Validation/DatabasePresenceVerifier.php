@@ -45,7 +45,7 @@ class DatabasePresenceVerifier implements DatabasePresenceVerifierInterface
      */
     public function getCount($collection, $column, $value, $excludeId = null, $idColumn = null, array $extra = [])
     {
-        $query = $this->table($collection)->where($column, '=', $value);
+        $query = $this->table($collection)->where($column, '=', static::prepareValue($value));
 
         if (!is_null($excludeId) && $excludeId !== 'NULL') {
             $query->where($idColumn ?: 'id', '<>', $excludeId);
@@ -65,9 +65,22 @@ class DatabasePresenceVerifier implements DatabasePresenceVerifierInterface
      */
     public function getMultiCount($collection, $column, array $values, array $extra = [])
     {
-        $query = $this->table($collection)->whereIn($column, $values);
+        $query = $this->table($collection)->whereIn($column, \array_map(static::prepareValue(...), $values));
 
         return $this->addConditions($query, $extra)->distinct()->count($column);
+    }
+
+    /**
+     * Prepare a value for the comparison with a column.
+     */
+    public static function prepareValue(mixed $value): mixed
+    {
+        // MySQL/MariaDB cast a string column to a number for an integer: JSON 0 or false matched any non-numeric code
+        return match (true) {
+            \is_bool($value) => (string)(int)$value,
+            \is_int($value) => (string)$value,
+            default => $value,
+        };
     }
 
     /**

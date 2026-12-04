@@ -131,7 +131,8 @@ class TokenGuard implements Guard
             return false;
         }
 
-        $credentials = [$this->storageKey => $inputKeyValue];
+        // stored hashed, so it is looked up hashed like in user()
+        $credentials = [$this->storageKey => $this->hash ? \hash('sha256', $inputKeyValue) : $inputKeyValue];
 
         if ($this->provider->retrieveByCredentials($credentials)) {
             return true;

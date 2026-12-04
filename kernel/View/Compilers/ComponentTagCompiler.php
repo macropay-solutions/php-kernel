@@ -258,19 +258,28 @@ class ComponentTagCompiler
         $runtimeAttributesBlock = '<?php
 if (isset($attributes) && $attributes instanceof \MacropaySolutions\Kernel\View\ComponentAttributeBag) {  
     $attributes = $attributes->except(\array_keys(
-        \MacropaySolutions\Kernel\Container\BoundMethod::getAndCachePrecompiledAutoWiringClassMethodParametersMapForClassAndMethod(' . $class . ', \'__construct\')
+        \MacropaySolutions\Kernel\Container\BoundMethod::getAndCachePrecompiledAutoWiringClassMethodParametersMapForClassAndMethod(\\' . \ltrim($class, '\\') . '::class, \'__construct\')
     ));
 }
 ?>';
+
+        $escapeAttributes = $class !== DynamicComponent::class;
+
+        // the dynamic component escapes these itself once it knows whether its target takes them as data
+        $boundAttributes = $escapeAttributes ? '' : '<?php $component->withBoundAttributes([' . $attributes->keys()
+                ->filter(fn($key) => isset($this->boundAttributes[$key]))
+                ->map(static fn($key) => "'{$key}'")
+                ->implode(',') . ']); ?>
+';
 
         return "##BEGIN-COMPONENT-CLASS##@component('{$class}', '{$component}', [" . $this->attributesToString(
                 $parameters,
                 $escapeBound = false
             ) . '])
 ' . $runtimeAttributesBlock . '
-<?php $component->withAttributes([' . $this->attributesToString(
+' . $boundAttributes . '<?php $component->withAttributes([' . $this->attributesToString(
                 $attributes->all(),
-                $escapeAttributes = $class !== DynamicComponent::class
+                $escapeAttributes
             ) . ']); ?>';
     }
 

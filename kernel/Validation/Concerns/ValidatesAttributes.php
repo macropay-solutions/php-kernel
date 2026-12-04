@@ -610,7 +610,8 @@ trait ValidatesAttributes
 
         $matches = [];
 
-        if (preg_match('/^[+-]?\d*\.?(\d*)$/', $value, $matches) !== 1) {
+        // possessive quantifiers: a long run of digits before an exponent backtracked quadratically
+        if (\preg_match('/^[+-]?\d*+\.?+(\d*+)$/', (string)$value, $matches) !== 1) {
             return false;
         }
 
@@ -777,13 +778,151 @@ trait ValidatesAttributes
      */
     public function validateDistinct($attribute, $value, $parameters)
     {
-        $data = Arr::except($this->getDistinctValues($attribute), $attribute);
+        // invalid UTF-8 cannot be matched case-insensitively, so it is compared without ignore_case
+        $mode = match (true) {
+            \in_array('ignore_case', $parameters) && \is_string($value) && \mb_check_encoding($value, 'UTF-8')
+                => 'ignore_case',
+            \in_array('strict', $parameters) => 'strict',
+            default => 'loose',
+        };
 
-        if (in_array('ignore_case', $parameters)) {
-            return empty(preg_grep('/^' . preg_quote($value, '/') . '$/iu', $data));
+        // the values are grouped once per attribute and mode: comparing each value with all the others was quadratic
+        $index = $this->getDistinctIndex($attribute, $mode);
+        $attribute = (string)$attribute;
+
+        if ('strict' === $mode) {
+            return \count($index['groups'][$this->distinctStrictKey($value)] ?? []) < 2;
         }
 
-        return !in_array($value, array_values($data), in_array('strict', $parameters));
+        if ('ignore_case' === $mode) {
+            $pattern = '/^' . \preg_quote($value, '/') . '$/iu';
+            $folded = \mb_convert_case($value, \MB_CASE_FOLD_SIMPLE, 'UTF-8');
+
+            foreach ($index['groups'][$folded] ?? [] as $key => $other) {
+                if ((string)$key !== $attribute && 1 === \preg_match($pattern, (string)$other)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        if (\is_bool($value) || null === $value) {
+            $equal = match ($value) {
+                true => $index['truthy'],
+                false => $index['falsy'],
+                null => $index['nullish'],
+            };
+
+            // the value itself is counted too
+            return $equal < 2;
+        }
+
+        if (
+            ($index['hasTrue'] && (bool)$value)
+            || ($index['hasFalse'] && !$value)
+            || ($index['hasNull'] && null == $value)
+        ) {
+            return false;
+        }
+
+        $candidates = \is_scalar($value) ? $index['groups'][$this->distinctLooseKey($value)] ?? [] : $index['all'];
+
+        foreach ($candidates + $index['objects'] as $key => $other) {
+            if ((string)$key !== $attribute && $other == $value) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Group the values of the attribute once for the given distinct mode.
+     */
+    protected function getDistinctIndex(string $attribute, string $mode): array
+    {
+        $cacheKey = $this->getPrimaryAttribute($attribute) . '|' . $mode;
+
+        if (\property_exists($this, 'distinctIndexes') && isset($this->distinctIndexes[$cacheKey])) {
+            return $this->distinctIndexes[$cacheKey];
+        }
+
+        $values = $this->getDistinctValues($attribute);
+        $index = ['groups' => []];
+
+        if ('strict' === $mode) {
+            foreach ($values as $key => $value) {
+                $index['groups'][$this->distinctStrictKey($value)][$key] = true;
+            }
+        }
+
+        if ('ignore_case' === $mode) {
+            foreach ($values as $key => $value) {
+                // preg_quote()/preg_match() of the old check cast every scalar to a string
+                if ((\is_scalar($value) || null === $value) && \mb_check_encoding($string = (string)$value, 'UTF-8')) {
+                    $index['groups'][\mb_convert_case($string, \MB_CASE_FOLD_SIMPLE, 'UTF-8')][$key] = $value;
+                }
+            }
+        }
+
+        if ('loose' === $mode) {
+            $index += ['all' => $values, 'objects' => [], 'truthy' => 0, 'falsy' => 0, 'nullish' => 0];
+            $index += ['hasTrue' => false, 'hasFalse' => false, 'hasNull' => false];
+
+            foreach ($values as $key => $value) {
+                $value ? $index['truthy']++ : $index['falsy']++;
+                $index['nullish'] += (int)(null == $value);
+                $index['hasTrue'] = $index['hasTrue'] || true === $value;
+                $index['hasFalse'] = $index['hasFalse'] || false === $value;
+                $index['hasNull'] = $index['hasNull'] || null === $value;
+
+                if (\is_scalar($value) && !\is_bool($value)) {
+                    $index['groups'][$this->distinctLooseKey($value)][$key] = $value;
+
+                    continue;
+                }
+
+                if (!\is_bool($value) && null !== $value) {
+                    $index['objects'][$key] = $value;
+                }
+            }
+        }
+
+        if (\property_exists($this, 'distinctIndexes')) {
+            $this->distinctIndexes[$cacheKey] = $index;
+        }
+
+        return $index;
+    }
+
+    /**
+     * A key that is equal only for identical values.
+     */
+    protected function distinctStrictKey(mixed $value): string
+    {
+        return match (true) {
+            \is_object($value) => 'o:' . \spl_object_id($value),
+            // -0.0 === 0.0
+            \is_float($value) => 'float:' . \serialize($value + 0.0),
+            default => \get_debug_type($value) . ':' . \serialize($value),
+        };
+    }
+
+    /**
+     * A key that is equal for all the loosely equal scalars (but not only for them).
+     */
+    protected function distinctLooseKey(int|float|string $value): string
+    {
+        if (\is_string($value) && !\is_numeric($value)) {
+            // a float is compared with a non numeric string as a string: INF == 'INF'
+            return \in_array($value, ['INF', '-INF', 'NAN'], true) ? 'n:' . $value : 's:' . $value;
+        }
+
+        // -0.0 == 0.0
+        $float = (float)$value + 0.0;
+
+        return 'n:' . (\is_finite($float) ? \sprintf('%.17g', $float) : (string)$float);
     }
 
     /**
@@ -820,10 +959,11 @@ trait ValidatesAttributes
             $this->data
         );
 
-        $pattern = str_replace('\*', '[^.]+', preg_quote($attribute, '#'));
+        // empty keys are wildcard segments too and keys need not be valid UTF-8: both escaped the rule before
+        $pattern = \str_replace('\*', '[^.]*', \preg_quote($attribute, '#'));
 
         return Arr::where(Arr::dot($attributeData), function ($value, $key) use ($pattern) {
-            return (bool)preg_match('#^' . $pattern . '\z#u', $key);
+            return 1 === \preg_match('#^' . $pattern . '\z#', (string)$key);
         });
     }
 
@@ -838,6 +978,11 @@ trait ValidatesAttributes
     public function validateEmail($attribute, $value, $parameters)
     {
         if (!is_string($value) && !(is_object($value) && method_exists($value, '__toString'))) {
+            return false;
+        }
+
+        // RFC 5321 limit, checked before the IDN conversion of oversized unicode domains burns the CPU
+        if (\strlen((string)$value) > 254) {
             return false;
         }
 
@@ -1417,7 +1562,8 @@ trait ValidatesAttributes
             return count(array_diff($value, $parameters)) === 0;
         }
 
-        return !is_array($value) && in_array((string)$value, $parameters);
+        // a loose comparison let "1e1", "010" or " 10" pass in:10 while validated() returned the raw input
+        return !\is_array($value) && \in_array((string)$value, \array_map('strval', $parameters), true);
     }
 
     /**
@@ -1846,7 +1992,36 @@ trait ValidatesAttributes
      */
     public function validateNotIn($attribute, $value, $parameters)
     {
-        return !$this->validateIn($attribute, $value, $parameters);
+        // a deny list must also reject the numerically equal spellings ("01", "1e0") and any listed array element
+        foreach (\is_array($value) ? $value : [$value] as $element) {
+            if ($this->valueMatchesAnyParameter($element, $parameters)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Determine if the value equals one of the parameters as a string or as a number.
+     */
+    protected function valueMatchesAnyParameter(mixed $value, array $parameters): bool
+    {
+        if (\is_array($value) || (\is_object($value) && !\method_exists($value, '__toString'))) {
+            return false;
+        }
+
+        $value = (string)$value;
+
+        foreach ($parameters as $parameter) {
+            $parameter = (string)$parameter;
+
+            if ($value === $parameter || (\is_numeric($value) && \is_numeric($parameter) && $value == $parameter)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

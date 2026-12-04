@@ -124,6 +124,11 @@ class Validator implements ValidatorContract
     protected $distinctValues = [];
 
     /**
+     * The values of the "distinct" rule grouped per attribute and mode.
+     */
+    protected array $distinctIndexes = [];
+
+    /**
      * All the registered "after" callbacks.
      *
      * @var array
@@ -463,7 +468,7 @@ class Validator implements ValidatorContract
     {
         $this->messages = new MessageBag();
 
-        [$this->distinctValues, $this->failedRules] = [[], []];
+        [$this->distinctValues, $this->distinctIndexes, $this->failedRules] = [[], [], []];
 
         // We'll spin through each rule, validating the attributes attached to that
         // rule. Any error messages will be added to the containers with each of
@@ -1801,28 +1806,18 @@ class Validator implements ValidatorContract
 
         $query = \app('db')->connection($connection)
             ->table($table)
-            ->where($column, $value);
+            ->where($column, DatabasePresenceVerifier::prepareValue($value));
 
         if ($rule instanceof Unique && $ignoreId = $rule->getIgnoreId()) {
             $query->where($idColumn ?? $rule->getIdColumn(), '!=', $ignoreId);
         }
 
-        foreach ($rule->getWheres() as $where) {
-            if (isset($where['column'], $where['value'])) {
-                if ($where['value'] === 'NULL') {
-                    $query->whereNull($where['column']);
-
-                    continue;
-                }
-
-                if ($where['value'] === 'NOT_NULL') {
-                    $query->whereNotNull($where['column']);
-
-                    continue;
-                }
-
-                $query->where($where['column'], $where['value']);
-            }
+        foreach ($rule->getWheres() as ['column' => $column, 'operator' => $operator, 'value' => $whereValue]) {
+            match ($operator) {
+                'NULL' => $query->whereNull($column),
+                'NOT_NULL' => $query->whereNotNull($column),
+                default => $query->where($column, $operator, DatabasePresenceVerifier::prepareValue($whereValue)),
+            };
         }
 
         foreach ($rule->queryCallbacks() as $callback) {

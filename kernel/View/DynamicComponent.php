@@ -5,6 +5,7 @@ namespace MacropaySolutions\Kernel\View;
 use MacropaySolutions\Kernel\Container\Container;
 use MacropaySolutions\Kernel\Support\Str;
 use MacropaySolutions\Kernel\View\Compilers\ComponentTagCompiler;
+use MacropaySolutions\Kernel\View\Compilers\TemplateCompiler;
 
 class DynamicComponent extends Component
 {
@@ -28,6 +29,18 @@ class DynamicComponent extends Component
      * @var array
      */
     protected static $componentClasses = [];
+
+    /**
+     * The names of the attributes that were bound on the component tag.
+     */
+    protected array $boundAttributes = [];
+
+    /**
+     * The methods that should be ignored.
+     *
+     * @var array
+     */
+    protected $except = ['withBoundAttributes'];
 
     /**
      * Create a new component instance.
@@ -86,6 +99,38 @@ EOF;
                 $template
             );
         };
+    }
+
+    /**
+     * Set the names of the attributes that were bound on the component tag.
+     */
+    public function withBoundAttributes(array $attributes): static
+    {
+        $this->boundAttributes = $attributes;
+
+        return $this;
+    }
+
+    /**
+     * Set the extra attributes that the component should make available.
+     *
+     * @param array $attributes
+     * @return $this
+     */
+    public function withAttributes(array $attributes)
+    {
+        // a class target outputs the bound attributes it does not take as data, so they are escaped like on its own tag
+        if ([] !== $this->boundAttributes && \class_exists($class = $this->classForComponent())) {
+            [$data] = $this->compiler()->partitionDataAndAttributes($class, $attributes);
+
+            foreach ($this->boundAttributes as $key) {
+                if (\array_key_exists($key, $attributes) && !$data->has($key)) {
+                    $attributes[$key] = TemplateCompiler::sanitizeComponentAttribute($attributes[$key]);
+                }
+            }
+        }
+
+        return parent::withAttributes($attributes);
     }
 
     /**

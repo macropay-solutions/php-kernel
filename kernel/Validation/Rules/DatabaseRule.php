@@ -108,7 +108,8 @@ trait DatabaseRule
             $value = 0;
         }
 
-        $this->wheres[] = compact('column', 'value');
+        // the operator is kept apart: a "NULL", "NOT_NULL" or "!..." value is compared as a literal
+        $this->wheres[] = ['column' => $column, 'operator' => '=', 'value' => $value];
 
         return $this;
     }
@@ -135,7 +136,9 @@ trait DatabaseRule
             $value = 0;
         }
 
-        return $this->where($column, '!' . $value);
+        $this->wheres[] = ['column' => $column, 'operator' => '!=', 'value' => $value];
+
+        return $this;
     }
 
     /**
@@ -146,7 +149,9 @@ trait DatabaseRule
      */
     public function whereNull($column)
     {
-        return $this->where($column, 'NULL');
+        $this->wheres[] = ['column' => $column, 'operator' => 'NULL', 'value' => null];
+
+        return $this;
     }
 
     /**
@@ -157,7 +162,9 @@ trait DatabaseRule
      */
     public function whereNotNull($column)
     {
-        return $this->where($column, 'NOT_NULL');
+        $this->wheres[] = ['column' => $column, 'operator' => 'NOT_NULL', 'value' => null];
+
+        return $this;
     }
 
     /**
@@ -245,7 +252,13 @@ trait DatabaseRule
     protected function formatWheres()
     {
         return collect($this->wheres)->map(function ($where) {
-            return $where['column'] . ',' . '"' . str_replace('"', '""', $where['value']) . '"';
+            $value = match ($where['operator']) {
+                '=' => (string)$where['value'],
+                '!=' => '!' . $where['value'],
+                default => $where['operator'],
+            };
+
+            return $where['column'] . ',' . '"' . \str_replace('"', '""', $value) . '"';
         })->implode(',');
     }
 
