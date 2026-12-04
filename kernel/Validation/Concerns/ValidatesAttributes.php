@@ -1563,7 +1563,11 @@ trait ValidatesAttributes
         }
 
         // a loose comparison let "1e1", "010" or " 10" pass in:10 while validated() returned the raw input
-        return !\is_array($value) && \in_array((string)$value, \array_map('strval', $parameters), true);
+        if (\is_array($value) || (\is_object($value) && !\method_exists($value, '__toString'))) {
+            return false;
+        }
+
+        return \in_array((string)$value, \array_map('strval', $parameters), true);
     }
 
     /**

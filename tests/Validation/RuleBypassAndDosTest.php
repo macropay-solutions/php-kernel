@@ -21,6 +21,7 @@ class RuleBypassAndDosTest extends TestCase
         $this->assertTrue($this->validator(['a' => '10'], ['a' => 'in:10'])->passes());
         $this->assertTrue($this->validator(['a' => 10], ['a' => 'in:10'])->passes());
         $this->assertTrue($this->validator(['a' => ['x', 'y']], ['a' => 'array|in:x,y'])->passes());
+        $this->assertFalse($this->validator(['a' => new \stdClass()], ['a' => 'in:x'])->passes());
     }
 
     public function testNotInRejectsTheNumericallyEqualSpellingsAndListedArrayElements(): void

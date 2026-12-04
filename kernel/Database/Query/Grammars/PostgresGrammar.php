@@ -757,8 +757,9 @@ class PostgresGrammar extends Grammar
             // a quote in a json path key ended the sql string literal: injection through the column name
             $attribute = \str_replace("'", "''", $attribute);
 
+            // in the "{...}" text[] literal of jsonb_set a backslash escapes, a doubled quote is malformed
             if ($quote !== "'") {
-                $attribute = \str_replace($quote, $quote . $quote, $attribute);
+                $attribute = \str_replace(['\\', $quote], ['\\\\', '\\' . $quote], $attribute);
             }
 
             return $quote . $attribute . $quote;

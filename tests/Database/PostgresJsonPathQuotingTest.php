@@ -23,11 +23,15 @@ class PostgresJsonPathQuotingTest extends TestCase
             $connection->table('users')->where("meta->a'b->c", 1)->toSql()
         );
         $this->assertSame(
-            'update "users" set "meta" = jsonb_set("meta"::jsonb, \'{"a\'\'b","c""d"}\', ?)',
+            'update "users" set "meta" = jsonb_set("meta"::jsonb, \'{"a\'\'b","c\\"d"}\', ?)',
             $connection->getQueryGrammar()->compileUpdate(
                 $connection->table('users'),
                 ["meta->a'b->c\"d" => 1]
             )
+        );
+        $this->assertSame(
+            'update "users" set "meta" = jsonb_set("meta"::jsonb, \'{"a\\\\","b"}\', ?)',
+            $connection->getQueryGrammar()->compileUpdate($connection->table('users'), ['meta->a\\->b' => 1])
         );
     }
 }

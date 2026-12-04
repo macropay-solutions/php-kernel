@@ -11,7 +11,7 @@ use MacropaySolutions\Kernel\Validation\Rule;
 
 /**
  * A scope value of "NULL", "NOT_NULL" or "!..." is compared as a literal, whereNot() excludes the value,
- * integers and booleans are compared as strings and guarded attributes stay guarded under other spellings.
+ * numbers and booleans are compared as strings and guarded attributes stay guarded under other spellings.
  */
 class DatabaseRuleValuesTest extends ApplicationTestCase
 {
@@ -67,15 +67,17 @@ class DatabaseRuleValuesTest extends ApplicationTestCase
         );
     }
 
-    public function test_integers_and_booleans_are_compared_as_strings(): void
+    public function test_numbers_and_booleans_are_compared_as_strings(): void
     {
         $this->assertSame('0', DatabasePresenceVerifier::prepareValue(0));
         $this->assertSame('0', DatabasePresenceVerifier::prepareValue(false));
         $this->assertSame('1', DatabasePresenceVerifier::prepareValue(true));
         $this->assertSame('x', DatabasePresenceVerifier::prepareValue('x'));
-        $this->assertSame(1.5, DatabasePresenceVerifier::prepareValue(1.5));
+        $this->assertSame('1.5', DatabasePresenceVerifier::prepareValue(1.5));
+        $this->assertSame('0', DatabasePresenceVerifier::prepareValue(0.0));
+        $this->assertNan(DatabasePresenceVerifier::prepareValue(\NAN));
 
-        foreach ([0, false] as $value) {
+        foreach ([0, 0.0, false] as $value) {
             $this->assertFalse($this->passes(['code' => $value], ['code' => 'required|exists:invites,code']));
             $this->assertFalse($this->passes(['code' => $value], ['code' => [Rule::exists('invites', 'code')]]));
         }

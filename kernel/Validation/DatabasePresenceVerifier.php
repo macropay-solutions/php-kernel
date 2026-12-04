@@ -75,10 +75,10 @@ class DatabasePresenceVerifier implements DatabasePresenceVerifierInterface
      */
     public static function prepareValue(mixed $value): mixed
     {
-        // MySQL/MariaDB cast a string column to a number for an integer: JSON 0 or false matched any non-numeric code
+        // MySQL/MariaDB compare a string column as a number with a number: JSON 0, 0.0 or false matched any word
         return match (true) {
             \is_bool($value) => (string)(int)$value,
-            \is_int($value) => (string)$value,
+            \is_int($value), \is_float($value) && \is_finite($value) => (string)$value,
             default => $value,
         };
     }
