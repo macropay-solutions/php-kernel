@@ -31,6 +31,11 @@ trait GuardsAttributes
     protected static array $guardableColumns = [];
 
     /**
+     * The snake mutator keys of the guarded attributes, per model.
+     */
+    private static array $normalizedGuardedCache = [];
+
+    /**
      * Get the fillable attributes for the model.
      *
      * @return array<string>
@@ -181,7 +186,32 @@ trait GuardsAttributes
 
         return $guarded == ['*'] ||
             [] !== (preg_grep('/^' . preg_quote($key, '/') . '$/i', $guarded) ?: []) ||
+            $this->isGuardedUnderAnotherSpelling($key, $guarded) ||
             !$this->isGuardableColumn($key);
+    }
+
+    /**
+     * Determine if the key reaches the mutator of a guarded attribute.
+     */
+    protected function isGuardedUnderAnotherSpelling(string $key, array $guarded): bool
+    {
+        // without snake attributes only the first letter changes: the case-insensitive check above covers it
+        if (!static::$snakeAttributes) {
+            return false;
+        }
+
+        // the mutators are found by the snake name: "isAdmin" reached the one of "is_admin"
+        $cache = &self::$normalizedGuardedCache[static::class];
+
+        if (($cache['guarded'] ?? null) !== $guarded) {
+            $cache = ['guarded' => $guarded, 'keys' => [], 'results' => []];
+
+            foreach ($guarded as $attribute) {
+                $cache['keys'][self::getNormalizedMutatorKey((string)$attribute)] = true;
+            }
+        }
+
+        return $cache['results'][$key] ??= isset($cache['keys'][self::getNormalizedMutatorKey($key)]);
     }
 
     /**

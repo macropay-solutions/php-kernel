@@ -109,6 +109,11 @@ class RuleBypassAndDosTest extends TestCase
         $this->assertSame(['foo.1', 'foo.2'], $ignoreCase->errors()->keys());
 
         $this->assertTrue($this->validator(['foo' => ['a', 'b', 'c']], ['foo.*' => 'distinct:ignore_case'])->passes());
+
+        // other scalars are compared as strings under ignore_case
+        $this->assertTrue($this->validator(['foo' => [true, 'abc']], ['foo.*' => 'distinct:ignore_case'])->passes());
+        $this->assertTrue($this->validator(['foo' => [1, '01']], ['foo.*' => 'distinct:ignore_case'])->passes());
+        $this->assertFalse($this->validator(['foo' => [true, '1']], ['foo.*' => 'distinct:ignore_case'])->passes());
     }
 
     public function testDistinctIsLinearOnLargeArrays(): void

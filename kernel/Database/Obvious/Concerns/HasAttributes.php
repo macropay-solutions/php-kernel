@@ -1081,7 +1081,8 @@ trait HasAttributes
 
     private static function getNormalizedMutatorKey(string $key): string
     {
-        return self::$normalizedMutatorsKeyCache[$key] ??= \lcfirst(
+        // shared by all the models: keyed also by the setting, so a snake model does not rename the keys of the others
+        return self::$normalizedMutatorsKeyCache[(int)static::$snakeAttributes][$key] ??= \lcfirst(
             static::$snakeAttributes ? Str::snake($key) : $key
         );
     }

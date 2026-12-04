@@ -778,10 +778,11 @@ trait ValidatesAttributes
      */
     public function validateDistinct($attribute, $value, $parameters)
     {
-        // invalid UTF-8 cannot be matched case-insensitively, so it is compared without ignore_case
+        // scalars are compared as strings, like before; invalid UTF-8 cannot be matched case-insensitively
         $mode = match (true) {
-            \in_array('ignore_case', $parameters) && \is_string($value) && \mb_check_encoding($value, 'UTF-8')
-                => 'ignore_case',
+            \in_array('ignore_case', $parameters)
+            && (\is_scalar($value) || null === $value)
+            && \mb_check_encoding((string)$value, 'UTF-8') => 'ignore_case',
             \in_array('strict', $parameters) => 'strict',
             default => 'loose',
         };
@@ -795,6 +796,7 @@ trait ValidatesAttributes
         }
 
         if ('ignore_case' === $mode) {
+            $value = (string)$value;
             $pattern = '/^' . \preg_quote($value, '/') . '$/iu';
             $folded = \mb_convert_case($value, \MB_CASE_FOLD_SIMPLE, 'UTF-8');
 
