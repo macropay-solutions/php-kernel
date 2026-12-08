@@ -22,6 +22,11 @@ class PusherBroadcaster extends Broadcaster
     protected $pusher;
 
     /**
+     * JSONP auth responses can be loaded by other sites as a script, so they are off unless enabled.
+     */
+    protected bool $allowJsonp = false;
+
+    /**
      * Create a new broadcaster instance.
      *
      * @param \Pusher\Pusher $pusher
@@ -30,6 +35,16 @@ class PusherBroadcaster extends Broadcaster
     public function __construct(Pusher $pusher)
     {
         $this->pusher = $pusher;
+    }
+
+    /**
+     * Allow the "callback" (JSONP) parameter on the auth responses.
+     */
+    public function allowJsonp(bool $allowJsonp = true): static
+    {
+        $this->allowJsonp = $allowJsonp;
+
+        return $this;
     }
 
     /**
@@ -153,7 +168,7 @@ class PusherBroadcaster extends Broadcaster
     {
         $callback = (string)$request->getFiltered('callback');
 
-        if ('' === $callback) {
+        if ('' === $callback || !$this->allowJsonp) {
             return json_decode($response, true);
         }
 

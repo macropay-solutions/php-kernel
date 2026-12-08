@@ -307,7 +307,8 @@ class BroadcastManager implements FactoryContract
      */
     protected function createPusherDriver(array $config)
     {
-        return new PusherBroadcaster($this->pusher($config));
+        return (new PusherBroadcaster($this->pusher($config)))
+            ->allowJsonp((bool)\filter_var($config['jsonp'] ?? false, FILTER_VALIDATE_BOOLEAN));
     }
 
     /**
