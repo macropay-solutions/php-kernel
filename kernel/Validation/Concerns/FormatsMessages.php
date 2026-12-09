@@ -247,22 +247,41 @@ trait FormatsMessages
      */
     public function makeReplacements($message, $attribute, $rule, $parameters)
     {
-        $message = $this->replaceAttributePlaceholder(
-            $message,
-            $this->getDisplayableAttribute($attribute)
+        // placeholders inside a client array key must not be expanded again: the attribute and the input go in as
+        // tokens, the other replacements run around them and the tokens are swapped for their values last
+        $displayableAttribute = $this->replacePositionPlaceholder(
+            $this->replaceIndexPlaceholder($this->getDisplayableAttribute($attribute), $attribute),
+            $attribute
         );
+        $values = [];
 
-        $message = $this->replaceInputPlaceholder($message, $attribute);
-        $message = $this->replaceIndexPlaceholder($message, $attribute);
-        $message = $this->replacePositionPlaceholder($message, $attribute);
-
-        if (isset($this->replacers[Str::snake($rule)])) {
-            return $this->callReplacer($message, $attribute, Str::snake($rule), $parameters, $this);
-        } elseif (method_exists($this, $replacer = "replace{$rule}")) {
-            return $this->$replacer($message, $attribute, $rule, $parameters);
+        foreach ([':attribute', ':ATTRIBUTE', ':Attribute'] as $placeholder) {
+            $values[$placeholder] = $this->replaceAttributePlaceholder($placeholder, $displayableAttribute);
         }
 
-        return $message;
+        if (\str_contains($message, ':input')) {
+            $values[':input'] = $this->replaceInputPlaceholder(':input', $attribute);
+        }
+
+        $nonce = \random_int(100000000, PHP_INT_MAX);
+        $tokens = \array_map(
+            static fn (int $index): string => "\0" . $nonce . '_' . $index . "\0",
+            \array_flip(\array_keys($values))
+        );
+        $message = \strtr($message, $tokens);
+        $message = $this->replaceIndexPlaceholder($message, $attribute);
+        $message = $this->replacePositionPlaceholder($message, $attribute);
+        $values = \array_combine($tokens, $values);
+
+        if (isset($this->replacers[Str::snake($rule)])) {
+            return $this->callReplacer(\strtr($message, $values), $attribute, Str::snake($rule), $parameters, $this);
+        }
+
+        if (\method_exists($this, $replacer = 'replace' . $rule)) {
+            $message = $this->$replacer($message, $attribute, $rule, $parameters);
+        }
+
+        return \strtr($message, $values);
     }
 
     /**
@@ -326,11 +345,12 @@ trait FormatsMessages
      */
     protected function replaceAttributePlaceholder($message, $value)
     {
-        return str_replace(
-            [':attribute', ':ATTRIBUTE', ':Attribute'],
-            [$value, Str::upper($value), Str::ucfirst($value)],
-            $message
-        );
+        // one pass: an inserted value is not scanned for the other placeholders
+        return \strtr($message, [
+            ':attribute' => $value,
+            ':ATTRIBUTE' => Str::upper($value),
+            ':Attribute' => Str::ucfirst($value),
+        ]);
     }
 
     /**

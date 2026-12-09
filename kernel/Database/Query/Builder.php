@@ -879,6 +879,11 @@ class Builder implements BuilderContract, Macroable
         // If the given operator is not found in the list of valid operators we will
         // assume that the developer is just short-cutting the '=' operators and
         // we will set the operators to '=' and set the values appropriately.
+        // a null operator with a value means '=': the value is kept
+        if (null === $operator) {
+            $operator = '=';
+        }
+
         if ($this->invalidOperator($operator)) {
             [$value, $operator] = [$operator, '='];
         }
@@ -1048,6 +1053,9 @@ class Builder implements BuilderContract, Macroable
      */
     public function whereNot($column, $operator = null, $value = null, $boolean = 'and')
     {
+        // the short form: the last given argument is the value, never an operator
+        [$value, $operator] = $this->prepareValueAndOperator($value, $operator, \func_num_args() === 2);
+
         if (is_array($column)) {
             return $this->whereNested(function ($query) use ($column, $operator, $value, $boolean) {
                 $query->where($column, $operator, $value, $boolean);
@@ -1067,6 +1075,9 @@ class Builder implements BuilderContract, Macroable
      */
     public function orWhereNot($column, $operator = null, $value = null)
     {
+        // the short form: the last given argument is the value, never an operator
+        [$value, $operator] = $this->prepareValueAndOperator($value, $operator, \func_num_args() === 2);
+
         return $this->whereNot($column, $operator, $value, 'or');
     }
 
@@ -1091,6 +1102,11 @@ class Builder implements BuilderContract, Macroable
         // If the given operator is not found in the list of valid operators we will
         // assume that the developer is just short-cutting the '=' operators and
         // we will set the operators to '=' and set the values appropriately.
+        // a null operator with a value means '=': the value is kept
+        if (null === $operator) {
+            $operator = '=';
+        }
+
         if ($this->invalidOperator($operator)) {
             [$second, $operator] = [$operator, '='];
         }
@@ -2224,6 +2240,9 @@ class Builder implements BuilderContract, Macroable
      */
     public function orWhereAll($columns, $operator = null, $value = null)
     {
+        // the short form: the last given argument is the value, never an operator
+        [$value, $operator] = $this->prepareValueAndOperator($value, $operator, \func_num_args() === 2);
+
         return $this->whereAll($columns, $operator, $value, 'or');
     }
 
@@ -2263,6 +2282,9 @@ class Builder implements BuilderContract, Macroable
      */
     public function orWhereAny($columns, $operator = null, $value = null)
     {
+        // the short form: the last given argument is the value, never an operator
+        [$value, $operator] = $this->prepareValueAndOperator($value, $operator, \func_num_args() === 2);
+
         return $this->whereAny($columns, $operator, $value, 'or');
     }
 
@@ -2337,6 +2359,11 @@ class Builder implements BuilderContract, Macroable
         // If the given operator is not found in the list of valid operators we will
         // assume that the developer is just short-cutting the '=' operators and
         // we will set the operators to '=' and set the values appropriately.
+        // a null operator with a value means '=': the value is kept
+        if (null === $operator) {
+            $operator = '=';
+        }
+
         if ($this->invalidOperator($operator)) {
             [$value, $operator] = [$operator, '='];
         }

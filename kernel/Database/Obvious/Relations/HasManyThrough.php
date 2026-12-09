@@ -343,6 +343,12 @@ class HasManyThrough extends Relation
      */
     public function firstWhere($column, $operator = null, $value = null, $boolean = 'and')
     {
+        // the short form: the last given argument is the value, never an operator
+        if (\func_num_args() === 2) {
+            $value = $operator;
+            $operator = '=';
+        }
+
         return $this->where($column, $operator, $value, $boolean)->first();
     }
 

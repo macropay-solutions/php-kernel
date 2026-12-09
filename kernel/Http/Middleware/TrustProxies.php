@@ -41,8 +41,40 @@ class TrustProxies
         $request::setTrustedProxies([], $this->getTrustedHeaderNames());
 
         $this->setTrustedProxyIpAddresses($request);
+        $this->normalizeForwardedPrefix($request);
 
         return $next($request);
+    }
+
+    /**
+     * A proxy can pass a client's X-Forwarded-Prefix through: anything but a plain path could change the host
+     * or inject markup in generated links, so such a header is dropped.
+     */
+    protected function normalizeForwardedPrefix(Request $request): void
+    {
+        if (!$request->headers->has('X-Forwarded-Prefix')) {
+            return;
+        }
+
+        $prefixes = [];
+
+        foreach (\explode(',', (string)$request->headers->get('X-Forwarded-Prefix')) as $prefix) {
+            $prefix = \trim($prefix);
+
+            if ('' !== $prefix && !\str_starts_with($prefix, '/')) {
+                $prefix = '/' . $prefix;
+            }
+
+            if (1 !== \preg_match('#^(/[A-Za-z0-9\-._~%!$&*+;=:@]+)*/?$#D', $prefix)) {
+                $request->headers->remove('X-Forwarded-Prefix');
+
+                return;
+            }
+
+            $prefixes[] = $prefix;
+        }
+
+        $request->headers->set('X-Forwarded-Prefix', \implode(', ', $prefixes));
     }
 
     /**

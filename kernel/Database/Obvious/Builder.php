@@ -346,6 +346,12 @@ class Builder implements BuilderContract, Macroable
      */
     public function whereNot($column, $operator = null, $value = null, $boolean = 'and')
     {
+        // the short form: the last given argument is the value, never an operator
+        if (\func_num_args() === 2) {
+            $value = $operator;
+            $operator = '=';
+        }
+
         // the array form is negated once, as a nested group
         if (\is_array($column)) {
             $this->query->whereNot($column, $operator, $value, $boolean);
@@ -366,6 +372,12 @@ class Builder implements BuilderContract, Macroable
      */
     public function orWhereNot($column, $operator = null, $value = null)
     {
+        // the short form: the last given argument is the value, never an operator
+        if (\func_num_args() === 2) {
+            $value = $operator;
+            $operator = '=';
+        }
+
         return $this->whereNot($column, $operator, $value, 'or');
     }
 
