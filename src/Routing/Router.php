@@ -362,7 +362,8 @@ class Router
                     $paramName = \reset($segment);
                     $regex = \next($segment);
 
-                    $parameters[$paramName] = '~^' . $regex . '$~';
+                    // the whole value must match: "active|archived" matched "activeX" and "\d+" matched "5\n"
+                    $parameters[$paramName] = '[^/]+' === $regex ? self::GENERAL_REGEX : '~^(?:' . $regex . ')$~D';
 
                     if (!isset($node[$key])) {
                         $node[$key] = [];
@@ -704,6 +705,11 @@ class Router
                             $regex = $action['p'][$paramName] ?? '';
 
                             if ($regex !== '' && $regex !== self::GENERAL_REGEX) {
+                                if (\str_starts_with($regex, '~^(?:') && \str_ends_with($regex, ')$~D')) {
+                                    $regex = \substr($regex, 5, -4);
+                                }
+
+                                // routes cached before the full-match wrapping
                                 if (\str_starts_with($regex, '~^') && \str_ends_with($regex, '$~')) {
                                     $regex = \substr($regex, 2, -2);
                                 }

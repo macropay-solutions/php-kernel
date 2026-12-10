@@ -1985,6 +1985,11 @@ class Builder implements BuilderContract, Macroable
             throw new InvalidArgumentException('The number of columns must match the number of values');
         }
 
+        // the operator is compiled into the SQL as given
+        if ($this->invalidOperator($operator)) {
+            throw new InvalidArgumentException('Illegal operator for row values.');
+        }
+
         $type = 'RowValues';
 
         $this->wheres[] = compact('type', 'columns', 'operator', 'values', 'boolean');

@@ -129,7 +129,10 @@ class ObviousUserProvider implements UserProvider
 
         foreach ($credentials as $key => $value) {
             if (is_array($value) || $value instanceof Arrayable) {
-                $query->whereIn($key, $value);
+                $query->whereIn($key, \array_map(
+                    $this->prepareCredentialValue(...),
+                    $value instanceof Arrayable ? $value->toArray() : $value
+                ));
 
                 continue;
             }
@@ -140,10 +143,22 @@ class ObviousUserProvider implements UserProvider
                 continue;
             }
 
-            $query->where($key, $value);
+            $query->where($key, $this->prepareCredentialValue($value));
         }
 
         return $query->first();
+    }
+
+    /**
+     * MySQL/MariaDB compare a string column as a number with a number: a JSON 0, 0.0 or false matched any word.
+     */
+    protected function prepareCredentialValue(mixed $value): mixed
+    {
+        return match (true) {
+            \is_bool($value) => (string)(int)$value,
+            \is_int($value), \is_float($value) && \is_finite($value) => (string)$value,
+            default => $value,
+        };
     }
 
     /**
@@ -155,11 +170,12 @@ class ObviousUserProvider implements UserProvider
      */
     public function validateCredentials(UserContract $user, array $credentials)
     {
-        if (is_null($plain = $credentials['password'])) {
+        // an array or object from a JSON body threw a TypeError in the hasher: a 500 instead of a failed login
+        if (!\is_scalar($plain = $credentials['password'] ?? null) || \is_bool($plain)) {
             return false;
         }
 
-        return $this->hasher->check($plain, $user->getAuthPassword());
+        return $this->hasher->check((string)$plain, $user->getAuthPassword());
     }
 
     /**

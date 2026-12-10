@@ -116,7 +116,10 @@ class DatabaseUserProvider implements UserProvider
 
         foreach ($credentials as $key => $value) {
             if (is_array($value) || $value instanceof Arrayable) {
-                $query->whereIn($key, $value);
+                $query->whereIn($key, \array_map(
+                    $this->prepareCredentialValue(...),
+                    $value instanceof Arrayable ? $value->toArray() : $value
+                ));
 
                 continue;
             }
@@ -127,7 +130,7 @@ class DatabaseUserProvider implements UserProvider
                 continue;
             }
 
-            $query->where($key, $value);
+            $query->where($key, $this->prepareCredentialValue($value));
         }
 
         // Now we are ready to execute the query to see if we have a user matching
@@ -152,6 +155,18 @@ class DatabaseUserProvider implements UserProvider
     }
 
     /**
+     * MySQL/MariaDB compare a string column as a number with a number: a JSON 0, 0.0 or false matched any word.
+     */
+    protected function prepareCredentialValue(mixed $value): mixed
+    {
+        return match (true) {
+            \is_bool($value) => (string)(int)$value,
+            \is_int($value), \is_float($value) && \is_finite($value) => (string)$value,
+            default => $value,
+        };
+    }
+
+    /**
      * Validate a user against the given credentials.
      *
      * @param \MacropaySolutions\Kernel\Contracts\Auth\Authenticatable $user
@@ -160,9 +175,11 @@ class DatabaseUserProvider implements UserProvider
      */
     public function validateCredentials(UserContract $user, array $credentials)
     {
-        return $this->hasher->check(
-            $credentials['password'],
-            $user->getAuthPassword()
-        );
+        // an array or object from a JSON body threw a TypeError in the hasher: a 500 instead of a failed login
+        if (!\is_scalar($plain = $credentials['password'] ?? null) || \is_bool($plain)) {
+            return false;
+        }
+
+        return $this->hasher->check((string)$plain, $user->getAuthPassword());
     }
 }

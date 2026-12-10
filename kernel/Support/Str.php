@@ -535,8 +535,9 @@ class Str implements Macroable
             (?:/ (?:[\pL\pN\-._\~!$&\'()*+,;=:@]|%[0-9A-Fa-f]{2})* )*          # a path
             (?:\? (?:[\pL\pN\-._\~!$&\'\[\]()*+,;=:@/?]|%[0-9A-Fa-f]{2})* )?   # a query (optional)
             (?:\# (?:[\pL\pN\-._\~!$&\'()*+,;=:@/?]|%[0-9A-Fa-f]{2})* )?       # a fragment (optional)
-        $~ixu';
+        $~ixuD';
 
+        // D: "$" also matched before a trailing newline
         return preg_match(str_replace('FRAMEWORK_PROTOCOLS', $protocolList, $pattern), $value) > 0;
     }
 

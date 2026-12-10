@@ -611,7 +611,7 @@ trait ValidatesAttributes
         $matches = [];
 
         // possessive quantifiers: a long run of digits before an exponent backtracked quadratically
-        if (\preg_match('/^[+-]?\d*+\.?+(\d*+)$/', (string)$value, $matches) !== 1) {
+        if (\preg_match('/^[+-]?\d*+\.?+(\d*+)$/D', (string)$value, $matches) !== 1) {
             return false;
         }
 
@@ -1528,7 +1528,8 @@ trait ValidatesAttributes
      */
     public function validateHexColor($attribute, $value)
     {
-        return preg_match('/^#(?:(?:[0-9a-f]{3}){1,2}|(?:[0-9a-f]{4}){1,2})$/i', $value) === 1;
+        // D: "$" also matched before a trailing newline
+        return \is_string($value) && \preg_match('/^#(?:(?:[0-9a-f]{3}){1,2}|(?:[0-9a-f]{4}){1,2})$/iD', $value) === 1;
     }
 
     /**

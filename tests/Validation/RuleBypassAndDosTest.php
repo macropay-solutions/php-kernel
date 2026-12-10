@@ -142,6 +142,16 @@ class RuleBypassAndDosTest extends TestCase
         );
     }
 
+    public function testUrlHexColorAndDecimalRejectATrailingNewline(): void
+    {
+        foreach (['url' => 'https://a.example', 'hex_color' => '#fff', 'decimal:1' => '1.5'] as $rule => $value) {
+            $this->assertTrue($this->validator(['a' => $value], ['a' => $rule])->passes());
+            $this->assertFalse($this->validator(['a' => $value . "\n"], ['a' => $rule])->passes());
+        }
+
+        $this->assertFalse($this->validator(['a' => ['#fff']], ['a' => 'hex_color'])->passes());
+    }
+
     private function validator(array $data, array $rules): Validator
     {
         return new Validator(new Translator(new ArrayLoader(), 'en'), $data, $rules);
