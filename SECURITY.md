@@ -1,7 +1,9 @@
 # Security Policy
 
 ## Reporting a Vulnerability
+Please do not report security vulnerabilities in public issues, discussions or pull requests.
 
-Please do not report publicly any security vulnerability you may find.
+Report them privately through GitHub:
+[Report a vulnerability](https://github.com/macropay-solutions/php-kernel/security/advisories/new)
 
-Please [contact us](https://macropay.net/contact/) if you discover a security vulnerability.
+If you cannot use GitHub, [contact us](https://macropay.net/contact/).
