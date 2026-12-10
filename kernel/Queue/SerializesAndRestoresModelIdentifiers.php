@@ -80,8 +80,12 @@ trait SerializesAndRestoresModelIdentifiers
 
         if (
             !$value instanceof ModelIdentifier
-            // only models are queried and only collections are instantiated
-            || ('' !== (string)$value->class && !\is_subclass_of($value->class, Model::class))
+            // only models are queried and only collections are instantiated; no class only for an empty collection
+            || (
+                '' === (string)$value->class
+                    ? [] !== $value->id
+                    : !\is_subclass_of($value->class, Model::class)
+            )
             || (null !== $value->collectionClass && !\is_a($value->collectionClass, ObviousCollection::class, true))
         ) {
             return $value;
@@ -98,6 +102,9 @@ trait SerializesAndRestoresModelIdentifiers
      */
     protected function signModelIdentifier(ModelIdentifier $identifier): ModelIdentifier
     {
+        // without a key anyone could sign: a model is not queued rather than queued forgeable
+        $key = $this->getModelIdentifierKeys()[0] ?? throw new MissingAppKeyException();
+
         $identifier->signature = $this->getModelIdentifierSignature(
             [
                 $identifier->class,
@@ -106,7 +113,7 @@ trait SerializesAndRestoresModelIdentifiers
                 $identifier->connection,
                 $identifier->collectionClass,
             ],
-            $this->getModelIdentifierKeys()[0]
+            $key
         );
 
         return $identifier;
@@ -138,22 +145,29 @@ trait SerializesAndRestoresModelIdentifiers
     }
 
     /**
-     * The current key first, then the previous ones.
+     * The current key first, then the previous ones; none when no key is set (an empty key would sign for anyone).
      */
     protected function getModelIdentifierKeys(): array
     {
         $container = Container::getInstance();
+        $keys = null;
 
         // has(): the encrypter is a lazy binding until something resolves it, so bound() differed between processes
         if ($container->has('encrypter')) {
             try {
-                return \array_values((array)$container->make('encrypter')->getKey(true));
+                $keys = (array)$container->make('encrypter')->getKey(true);
             } catch (MissingAppKeyException) {
-                return [''];
+                $keys = [];
             }
         }
 
-        return [$container->bound('config') ? (string)$container->make('config')->get('app.key') : ''];
+        if (null === $keys && $container->bound('config')) {
+            $keys = [$container->make('config')->get('app.key')];
+        }
+
+        return \is_array($keys) ? \array_values(
+            \array_filter($keys, static fn(mixed $key): bool => \is_string($key) && '' !== $key)
+        ) : [];
     }
 
     /**

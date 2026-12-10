@@ -11,6 +11,7 @@ use MacropaySolutions\Kernel\Database\Obvious\Collection;
 use MacropaySolutions\Kernel\Database\Obvious\Model;
 use MacropaySolutions\Kernel\Database\SQLiteConnection;
 use MacropaySolutions\Kernel\Encryption\Encrypter;
+use MacropaySolutions\Kernel\Encryption\MissingAppKeyException;
 use MacropaySolutions\Kernel\Events\Dispatcher;
 use MacropaySolutions\Kernel\Queue\CallQueuedCallable;
 use PDO;
@@ -138,6 +139,32 @@ class ModelIdentifierPayloadTest extends TestCase
         CallQueuedCallable::create($storable)->handle($app);
 
         $this->assertInstanceOf(ModelIdentifierPayloadTestUser::class, self::$received[0]);
+    }
+
+    public function testWithoutAKeyNothingIsSignedOrRestored(): void
+    {
+        Container::setInstance(new Container());
+        $forged = [
+            'self' => ModelIdentifier::class,
+            'class' => ModelIdentifierPayloadTestUser::class,
+            'id' => 1,
+            'relations' => [],
+            // an empty key would sign for anyone
+            'signature' => \hash_hmac(
+                'sha256',
+                \json_encode([ModelIdentifierPayloadTestUser::class, 1, [], null, null]),
+                ''
+            ),
+        ];
+
+        $this->runThroughThePayload($forged);
+        $this->runThroughThePayload(['amount' => 10]);
+
+        $this->assertSame([$forged, ['amount' => 10]], self::$received);
+
+        $this->expectException(MissingAppKeyException::class);
+
+        $this->runThroughThePayload(ModelIdentifierPayloadTestUser::query()->find(2));
     }
 
     private function runThroughThePayload(mixed $argument): void
