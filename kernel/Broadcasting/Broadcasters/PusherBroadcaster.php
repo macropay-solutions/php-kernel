@@ -58,7 +58,7 @@ class PusherBroadcaster extends Broadcaster
         $socketId = (string)$request->getFiltered('socket_id');
 
         if (
-            1 !== \preg_match('/^\d+\.\d+$/', $socketId)
+            1 !== \preg_match('/^\d+\.\d+$/D', $socketId)
             || !$user = parent::resolveAuthenticatedUser($request)
         ) {
             return null;
@@ -98,7 +98,7 @@ class PusherBroadcaster extends Broadcaster
 
         if (
             '' === $cn ||
-            1 !== \preg_match('/^\d+\.\d+$/', (string)$request->getFiltered('socket_id')) ||
+            1 !== \preg_match('/^\d+\.\d+$/D', (string)$request->getFiltered('socket_id')) ||
             ($this->isGuardedChannel($cn) && !$this->retrieveUser($request, $channelName))
         ) {
             throw new AccessDeniedHttpException();
