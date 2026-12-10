@@ -44,6 +44,11 @@ class ModelIdentifier
     public $collectionClass;
 
     /**
+     * The app key signature of the identifier: a payload decoded to arrays cannot tell it from client data otherwise.
+     */
+    public ?string $signature = null;
+
+    /**
      * Create a new model identifier.
      *
      * @param string $class

@@ -2,12 +2,15 @@
 
 namespace MacropaySolutions\Kernel\Queue;
 
+use MacropaySolutions\Kernel\Container\Container;
 use MacropaySolutions\Kernel\Contracts\Database\ModelIdentifier;
 use MacropaySolutions\Kernel\Contracts\Queue\QueueableCollection;
 use MacropaySolutions\Kernel\Contracts\Queue\QueueableEntity;
 use MacropaySolutions\Kernel\Database\Obvious\Collection as ObviousCollection;
+use MacropaySolutions\Kernel\Database\Obvious\Model;
 use MacropaySolutions\Kernel\Database\Obvious\Relations\Concerns\AsPivot;
 use MacropaySolutions\Kernel\Database\Obvious\Relations\Pivot;
+use MacropaySolutions\Kernel\Encryption\MissingAppKeyException;
 
 trait SerializesAndRestoresModelIdentifiers
 {
@@ -21,7 +24,7 @@ trait SerializesAndRestoresModelIdentifiers
     protected function getSerializedPropertyValue($value, $withRelations = true)
     {
         if ($value instanceof QueueableCollection) {
-            return (new ModelIdentifier(
+            return $this->signModelIdentifier((new ModelIdentifier(
                 $value->getQueueableClass(),
                 $value->getQueueableIds(),
                 $withRelations ? $value->getQueueableRelations() : [],
@@ -30,16 +33,16 @@ trait SerializesAndRestoresModelIdentifiers
                 ($collectionClass = get_class($value)) !== ObviousCollection::class
                     ? $collectionClass
                     : null
-            );
+            ));
         }
 
         if ($value instanceof QueueableEntity) {
-            return new ModelIdentifier(
+            return $this->signModelIdentifier(new ModelIdentifier(
                 get_class($value),
                 $value->getQueueableId(),
                 $withRelations ? $value->getQueueableRelations() : [],
                 $value->getQueueableConnection()
-            );
+            ));
         }
 
         return $value;
@@ -54,30 +57,103 @@ trait SerializesAndRestoresModelIdentifiers
     protected function getRestoredPropertyValue($value)
     {
         if (\is_array($value) && ($value['self'] ?? null) === ModelIdentifier::class) {
+            $class = $value['class'] ?? null;
+
             if (
-                !\isset($value['class'])
-                || !\is_string($value['class'])
-                || !\isset($value['id'])
+                // an empty collection has no class
+                !(\is_string($class) || (null === $class && [] === ($value['id'] ?? null)))
+                || !isset($value['id'])
                 || !\is_array($relations = $value['relations'] ?? [])
+                // a client array with the same keys (a request body passed to a job) is not an identifier
+                || !$this->hasValidModelIdentifierSignature($value, $class, $relations)
             ) {
                 return $value;
             }
 
             $value = (new ModelIdentifier(
-                $value['class'],
+                $class,
                 $value['id'],
                 $relations,
                 $value['connection'] ?? null
             ))->useCollectionClass($value['collectionClass'] ?? null);
         }
 
-        if (!$value instanceof ModelIdentifier) {
+        if (
+            !$value instanceof ModelIdentifier
+            // only models are queried and only collections are instantiated
+            || ('' !== (string)$value->class && !\is_subclass_of($value->class, Model::class))
+            || (null !== $value->collectionClass && !\is_a($value->collectionClass, ObviousCollection::class, true))
+        ) {
             return $value;
         }
 
         return is_array($value->id)
             ? $this->restoreCollection($value)
             : $this->restoreModel($value);
+    }
+
+    /**
+     * A JSON payload is decoded to arrays: the identifiers are signed with the app key, so a client array with the
+     * same keys cannot restore any model or instantiate any class.
+     */
+    protected function signModelIdentifier(ModelIdentifier $identifier): ModelIdentifier
+    {
+        $identifier->signature = $this->getModelIdentifierSignature(
+            [
+                $identifier->class,
+                $identifier->id,
+                $identifier->relations,
+                $identifier->connection,
+                $identifier->collectionClass,
+            ],
+            $this->getModelIdentifierKeys()[0]
+        );
+
+        return $identifier;
+    }
+
+    /**
+     * A job queued before the app key changed is signed with a previous key.
+     */
+    protected function hasValidModelIdentifierSignature(array $value, ?string $class, array $relations): bool
+    {
+        if (!\is_string($signature = $value['signature'] ?? null)) {
+            return false;
+        }
+
+        $data = [$class, $value['id'], $relations, $value['connection'] ?? null, $value['collectionClass'] ?? null];
+
+        foreach ($this->getModelIdentifierKeys() as $key) {
+            if (\hash_equals($this->getModelIdentifierSignature($data, $key), $signature)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function getModelIdentifierSignature(array $data, string $key): string
+    {
+        return \hash_hmac('sha256', \json_encode($data, \JSON_THROW_ON_ERROR), $key);
+    }
+
+    /**
+     * The current key first, then the previous ones.
+     */
+    protected function getModelIdentifierKeys(): array
+    {
+        $container = Container::getInstance();
+
+        // has(): the encrypter is a lazy binding until something resolves it, so bound() differed between processes
+        if ($container->has('encrypter')) {
+            try {
+                return \array_values((array)$container->make('encrypter')->getKey(true));
+            } catch (MissingAppKeyException) {
+                return [''];
+            }
+        }
+
+        return [$container->bound('config') ? (string)$container->make('config')->get('app.key') : ''];
     }
 
     /**
