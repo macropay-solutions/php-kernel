@@ -348,9 +348,14 @@ trait RoutesRequests
     protected function callControllerAction($routeInfo)
     {
         $callable = \explode('@', (string)$routeInfo[1]['uses']);
+        $callable[1] ??= '__invoke';
+
+        // "Controller@", "@method" or "Controller@a@b" is a typo in the routes: nothing is built for it
+        if ('' === $callable[0] || '' === $callable[1] || isset($callable[2])) {
+            throw new RuntimeException('Unable to resolve route handler.');
+        }
 
         $callable[0] = $this->make($callable[0]);
-        $callable[1] ??= '__invoke';
 
         if ($callable[0] instanceof FrameworkController) {
             return $this->callFrameworkController($callable[0], $callable[1], $routeInfo);
