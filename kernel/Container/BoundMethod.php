@@ -95,18 +95,16 @@ class BoundMethod
             return static::callClass($container, $callback, $parameters, $defaultMethod);
         }
 
-        if (\is_array($callback) && \is_string($callback[0])) {
-            // If it's not natively callable as a static array, instantiate the class.
-            if (!\is_callable($callback)) {
+        if (\is_array($callback)) {
+            if (\is_string($callback[0]) && !\is_callable($callback)) {
                 $callback[0] = $container->make($callback[0]);
             }
+
+            return static::callCallableArray($container, $callback, $parameters);
         }
 
-        return static::callBoundMethod(
-            $container,
-            $callback,
-            static fn() => $callback(...array_values(static::getMethodDependencies($container, $callback, $parameters)))
-        );
+        // closures, invokable objects, functions and Class::method strings: method bindings never applied to them
+        return $callback(...\array_values(static::getMethodDependencies($container, $callback, $parameters)));
     }
 
     /**
@@ -138,7 +136,7 @@ class BoundMethod
         string $classFqn,
         array $assocArrayParameters = []
     ): array {
-        return static::getMethodDependencies($container, $classFqn . '::__construct', $assocArrayParameters);
+        return static::getMethodDependencies($container, [$classFqn, '__construct'], $assocArrayParameters);
     }
 
     /**
@@ -174,33 +172,6 @@ class BoundMethod
     }
 
     /**
-     * Call a method that has been bound to the container.
-     *
-     * @param Container $container
-     * @param callable $callback
-     * @param \Closure $default
-     * @return mixed
-     */
-    protected static function callBoundMethod($container, $callback, $default)
-    {
-        // no method binding registered: no Class@method key to build
-        if (!\is_array($callback) || !$container->hasMethodBindings()) {
-            return $default();
-        }
-
-        // Here we need to turn the array callable into a Class@method string we can use to
-        // examine the container and see if there are any method bindings for this given
-        // method. If there are, we can call this method binding callback immediately.
-        $method = static::normalizeMethod($callback);
-
-        if ($container->hasMethodBinding($method)) {
-            return $container->callMethodBinding($method, $callback[0]);
-        }
-
-        return $default();
-    }
-
-    /**
      * Normalize the given callback into a Class@method string.
      *
      * @param callable $callback
@@ -227,7 +198,10 @@ class BoundMethod
     protected static function getMethodDependencies($container, $callback, array $parameters = [])
     {
         $dependencies = [];
-        $callback = static::getPreparedCallback($callback);
+
+        if (!\is_array($callback)) {
+            $callback = static::getPreparedCallback($callback);
+        }
 
         if (\is_array($callback)) {
             $classFqn = \reset($callback);
@@ -440,8 +414,12 @@ class BoundMethod
                 throw $bindingResolutionException;
             }
 
-            $message = "Unable to resolve dependency [{$parameter}] in class " .
-                $parameter->getDeclaringClass()->getName();
+            // a function or a closure outside a class has no declaring class
+            $message = "Unable to resolve dependency [{$parameter}] in " . (
+                null === ($class = $parameter->getDeclaringClass())
+                    ? 'function ' . $parameter->getDeclaringFunction()->getName()
+                    : 'class ' . $class->getName()
+            );
 
             throw new BindingResolutionException($message);
         }
