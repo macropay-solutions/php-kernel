@@ -73,7 +73,6 @@ class BoundMethod
         )($class, $method);
     }
 
-
     /**
      * Call the given Closure / class@method and inject its dependencies.
      *
@@ -111,6 +110,20 @@ class BoundMethod
     }
 
     /**
+     * Call the given callable and inject its dependencies.
+     * @throws BindingResolutionException
+     * @throws \ReflectionException
+     */
+    public static function callCallableArray(Container $container, array $callable, array $parameters = []): mixed
+    {
+        return static::callBoundMethodForArray(
+            $container,
+            $callable,
+            static fn() => $callable(...array_values(static::getMethodDependencies($container, $callable, $parameters)))
+        );
+    }
+
+    /**
      * Get all dependencies for construct.
      *
      * @throws \ReflectionException
@@ -137,15 +150,14 @@ class BoundMethod
      */
     protected static function callClass($container, $target, array $parameters = [], $defaultMethod = null)
     {
-        $segments = explode('@', $target);
+        $segments = \explode('@', $target);
 
         // We will assume an @ sign is used to delimit the class name from the method
         // name. We will split on this @ sign and then build a callable array that
         // we can pass right back into the "call" method for dependency binding.
-        $method = count($segments) === 2
-            ? $segments[1] : $defaultMethod;
+        $method = (string)($segments[1] ?? $defaultMethod);
 
-        if (is_null($method)) {
+        if ('' === $method) {
             throw new InvalidArgumentException('Method not provided.');
         }
 
@@ -161,25 +173,34 @@ class BoundMethod
      *
      * @param Container $container
      * @param callable $callback
-     * @param mixed $default
+     * @param \Closure $default
      * @return mixed
      */
     protected static function callBoundMethod($container, $callback, $default)
     {
-        if (!is_array($callback)) {
-            return Util::unwrapIfClosure($default);
+        if (!\is_array($callback)) {
+            return $default();
+        }
+
+        return static::callBoundMethodForArray($container, $callback, $default);
+    }
+
+    protected static function callBoundMethodForArray(Container $container, array $callable, \Closure $default): mixed
+    {
+        if (!$container->hasMethodBindings()) {
+            return $default();
         }
 
         // Here we need to turn the array callable into a Class@method string we can use to
         // examine the container and see if there are any method bindings for this given
         // method. If there are, we can call this method binding callback immediately.
-        $method = static::normalizeMethod($callback);
+        $method = static::normalizeMethod($callable);
 
         if ($container->hasMethodBinding($method)) {
-            return $container->callMethodBinding($method, $callback[0]);
+            return $container->callMethodBinding($method, $callable[0]);
         }
 
-        return Util::unwrapIfClosure($default);
+        return $default();
     }
 
     /**
@@ -190,7 +211,7 @@ class BoundMethod
      */
     protected static function normalizeMethod($callback)
     {
-        $class = is_string($callback[0]) ? $callback[0] : get_class($callback[0]);
+        $class = \is_string($callback[0]) ? $callback[0] : \get_class($callback[0]);
 
         return "{$class}@{$callback[1]}";
     }
@@ -199,7 +220,7 @@ class BoundMethod
      * Get all dependencies for a given method.
      *
      * @param Container $container
-     * @param callable|string $callback
+     * @param callable|string|array $callback
      * @param array $parameters
      * @return array
      *

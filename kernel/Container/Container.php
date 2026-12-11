@@ -333,6 +333,11 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
         return isset($this->methodBindings[$method]);
     }
 
+    public function hasMethodBindings(): bool
+    {
+        return [] !== $this->methodBindings;
+    }
+
     /**
      * Bind a callback to resolve with Container::call.
      */

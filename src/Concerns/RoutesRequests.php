@@ -8,6 +8,7 @@ use MacropaySolutions\Framework\Http\Request as FrameworkRequest;
 use MacropaySolutions\Framework\Routing\Controller as FrameworkController;
 use MacropaySolutions\Framework\Routing\Pipeline;
 use MacropaySolutions\Framework\Routing\Router;
+use MacropaySolutions\Kernel\Container\BoundMethod;
 use MacropaySolutions\Kernel\Contracts\Support\Responsable;
 use MacropaySolutions\Kernel\Http\Exceptions\HttpResponseException;
 use MacropaySolutions\Kernel\Http\Request;
@@ -324,39 +325,18 @@ trait RoutesRequests
     }
 
     /**
-     * Call the Closure or invokable on the array based route.
+     * Call the controller action (Class@method) of the route
      *
      * @param array $routeInfo
      * @return mixed
      */
     protected function callActionOnArrayBasedRoute($routeInfo)
     {
-        $action = $routeInfo[1];
-
-        if (isset($action['uses'])) {
-            return $this->prePrepareResponse($this->callControllerAction($routeInfo));
-        }
-
-        foreach ($action as $value) {
-            if ($value instanceof Closure) {
-                throw new RuntimeException('Closures are not allowed.');
-            }
-
-            if (\is_object($value) && \is_callable($value)) {
-                $callable = $value;
-                break;
-            }
-        }
-
-        if (!isset($callable)) {
+        if (!\is_string($routeInfo[1]['uses'] ?? null)) {
             throw new RuntimeException('Unable to resolve route handler.');
         }
 
-        try {
-            return $this->prePrepareResponse($this->call($callable, $routeInfo[2]));
-        } catch (HttpResponseException $e) {
-            return $e->getResponse();
-        }
+        return $this->prePrepareResponse($this->callControllerAction($routeInfo));
     }
 
     /**
@@ -367,26 +347,16 @@ trait RoutesRequests
      */
     protected function callControllerAction($routeInfo)
     {
-        $uses = $routeInfo[1]['uses'];
+        $callable = \explode('@', (string)$routeInfo[1]['uses']);
 
-        if (\is_string($uses) && !\str_contains($uses, '@')) {
-            $uses .= '@__invoke';
+        $callable[0] = $this->make($callable[0]);
+        $callable[1] ??= '__invoke';
+
+        if ($callable[0] instanceof FrameworkController) {
+            return $this->callFrameworkController($callable[0], $callable[1], $routeInfo);
         }
 
-        [$controller, $method] = \explode('@', $uses);
-
-        if (!\method_exists($instance = $this->make($controller), $method)) {
-            throw new NotFoundHttpException();
-        }
-
-        if ($instance instanceof FrameworkController) {
-            return $this->callFrameworkController($instance, $method, $routeInfo);
-        } else {
-            return $this->callControllerCallable(
-                [$instance, $method],
-                $routeInfo[2]
-            );
-        }
+        return $this->callControllerCallable($callable, $routeInfo[2]);
     }
 
     /**
@@ -444,10 +414,17 @@ trait RoutesRequests
     protected function callControllerCallable(callable $callable, array $parameters = [])
     {
         try {
-            return $this->prePrepareResponse($this->call($callable, $parameters));
+            return $this->prePrepareResponse(
+                \is_array($callable) ? $this->callCallable($callable, $parameters) : $this->call($callable, $parameters)
+            );
         } catch (HttpResponseException $e) {
             return $e->getResponse();
         }
+    }
+
+    protected function callCallable(array $callable, array $parameters = []): mixed
+    {
+        return BoundMethod::callCallableArray($this, $callable, $parameters);
     }
 
     /**
