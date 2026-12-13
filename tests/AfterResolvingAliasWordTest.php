@@ -67,6 +67,22 @@ class AfterResolvingAliasWordTest extends TestCase
         }
     }
 
+    public function testAnOverrideWrittenBeforeTheWordMapsStillFiresTheirCallbacksOnce(): void
+    {
+        $app = new AfterResolvingAliasWordTestLegacyApplication();
+        $app->bind('word.service', AfterResolvingAliasWordTestService::class);
+        $app->resolving('word.service', static function (): void {
+            AfterResolvingAliasWordTest::$fired[] = 'resolving';
+        });
+        $app->afterResolving('word.service', static function (): void {
+            AfterResolvingAliasWordTest::$fired[] = 'after';
+        });
+
+        $app->make('word.service');
+
+        $this->assertSame(['resolving', 'after'], self::$fired);
+    }
+
     public function testAnInterfaceStillFiresForAnImplementation(): void
     {
         $app = new Application();
@@ -107,6 +123,19 @@ class AfterResolvingAliasWordTest extends TestCase
         $app->make(AfterResolvingAliasWordTestService::class);
 
         $this->assertSame([], self::$fired);
+    }
+}
+
+class AfterResolvingAliasWordTestLegacyApplication extends Application
+{
+    /**
+     * The form request override of older templates, copied from the parent before the binding name maps existed
+     */
+    protected function fireResolvingCallbacks($abstract, $object)
+    {
+        $this->fireCallbackArray($object, $this->globalResolvingCallbacks);
+        $this->fireCallbackArray($object, $this->getResolvingCallbacksForType($abstract, $object));
+        $this->fireAfterResolvingCallbacks($abstract, $object);
     }
 }
 
