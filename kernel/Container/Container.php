@@ -1123,15 +1123,21 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
             $this->fireBeforeCallbackArray($abstract, $parameters, $this->globalBeforeResolvingCallbacks);
         }
 
-        if ([] !== $this->beforeResolvingCallbacks) {
+        if (
+            [] !== $this->beforeResolvingCallbacks
+            && [] !== ($callbacks = $this->getBeforeResolvingCallbacksForString($abstract))
+        ) {
             $this->fireBeforeCallbackArray(
                 $abstract,
                 $parameters,
-                $this->getBeforeResolvingCallbacksForString($abstract)
+                $callbacks
             );
         }
 
-        if (isset($this->beforeResolvingAliasWordCallables[$abstract])) {
+        if (
+            [] !== $this->beforeResolvingAliasWordCallables
+            && isset($this->beforeResolvingAliasWordCallables[$abstract])
+        ) {
             $this->fireBeforeCallbackArray($abstract, $parameters, $this->beforeResolvingAliasWordCallables[$abstract]);
         }
     }
@@ -1177,14 +1183,22 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
      */
     protected function fireResolvingCallbacksForString(string $abstract, mixed $object): void
     {
-        $this->fireCallbackArray($object, $this->globalResolvingCallbacks);
+        if ([] !== $this->globalResolvingCallbacks) {
+            $this->fireCallbackArray($object, $this->globalResolvingCallbacks);
+        }
 
-        $this->fireCallbackArray(
-            $object,
-            $this->getResolvingCallbacksForString($abstract, $object)
-        );
+        // no call while no type is registered, the usual case
+        if (
+            [] !== $this->resolvingCallbacks
+            && [] !== ($callbacks = $this->getResolvingCallbacksForString($abstract, $object))
+        ) {
+            $this->fireCallbackArray($object, $callbacks);
+        }
 
-        if (isset($this->resolvingAliasWordCallables[$abstract])) {
+        if (
+            [] !== $this->resolvingAliasWordCallables
+            && isset($this->resolvingAliasWordCallables[$abstract])
+        ) {
             $this->fireCallbackArray($object, $this->resolvingAliasWordCallables[$abstract]);
         }
 
@@ -1215,14 +1229,22 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
      */
     protected function fireAfterResolvingCallbacksForString(string $abstract, mixed $object): void
     {
-        $this->fireCallbackArray($object, $this->globalAfterResolvingCallbacks);
+        if ([] !== $this->globalAfterResolvingCallbacks) {
+            $this->fireCallbackArray($object, $this->globalAfterResolvingCallbacks);
+        }
 
-        $this->fireCallbackArray(
-            $object,
-            $this->getAfterResolvingCallbacksForString($abstract, $object)
-        );
+        // no call while no type is registered, the usual case
+        if (
+            [] !== $this->afterResolvingCallbacks
+            && [] !== ($callables = $this->getAfterResolvingCallbacksForString($abstract, $object))
+        ) {
+            $this->fireCallbackArray($object, $callables);
+        }
 
-        if (isset($this->afterResolvingAliasWordCallables[$abstract])) {
+        if (
+            [] !== $this->afterResolvingAliasWordCallables
+            && isset($this->afterResolvingAliasWordCallables[$abstract])
+        ) {
             $this->fireCallbackArray($object, $this->afterResolvingAliasWordCallables[$abstract]);
         }
     }
