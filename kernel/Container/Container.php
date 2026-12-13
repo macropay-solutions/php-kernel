@@ -1091,8 +1091,12 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
      */
     protected function isTypeAbstract(string $abstract): bool
     {
-        // a namespaced name is a type and needs no autoload; only global names are checked
-        return \str_contains($abstract, '\\') || \class_exists($abstract) || \interface_exists($abstract);
+        // a namespaced name is a type and needs no autoload; a dotted one is never a class
+        if (\str_contains($abstract, '\\')) {
+            return true;
+        }
+
+        return !\str_contains($abstract, '.') && (\class_exists($abstract) || \interface_exists($abstract, false));
     }
 
     /**
