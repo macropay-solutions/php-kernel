@@ -197,6 +197,21 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
      */
     protected $afterResolvingCallbacks = [];
 
+    /**
+     * All the before resolving callables by alias word.
+     */
+    protected array $beforeResolvingAliasWordCallables = [];
+
+    /**
+     * All the resolving callables by alias word.
+     */
+    protected array $resolvingAliasWordCallables = [];
+
+    /**
+     * All the after resolving callables by alias word.
+     */
+    protected array $afterResolvingAliasWordCallables = [];
+
     protected ?string $cachedEnvironment = null;
     protected static bool $isDevEnv = false;
 
@@ -988,15 +1003,27 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
      */
     public function beforeResolving(array|string $abstract, callable|null $callback = null): void
     {
-        $abstract = $this->getAlias($abstract);
-
-        if (null === $callback && !\is_string($abstract)) {
-            $this->globalBeforeResolvingCallbacks[] = $abstract;
+        if (!\is_string($abstract)) {
+            if (null === $callback) {
+                $this->globalBeforeResolvingCallbacks[] = $abstract;
+            }
 
             return;
         }
 
-        $this->beforeResolvingCallbacks[$abstract][] = $callback;
+        if (null === $callback) {
+            return;
+        }
+
+        $abstract = $this->getAlias($abstract);
+
+        if ($this->isTypeAbstract($abstract)) {
+            $this->beforeResolvingCallbacks[$abstract][] = $callback;
+
+            return;
+        }
+
+        $this->beforeResolvingAliasWordCallables[$abstract][] = $callback;
     }
 
     /**
@@ -1006,13 +1033,27 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
      */
     public function resolving(array|string $abstract, callable|null $callback = null): void
     {
+        if (!\is_string($abstract)) {
+            if (null === $callback) {
+                $this->globalResolvingCallbacks[] = $abstract;
+            }
+
+            return;
+        }
+
+        if (null === $callback) {
+            return;
+        }
+
         $abstract = $this->getAlias($abstract);
 
-        if (null === $callback && !\is_string($abstract)) {
-            $this->globalResolvingCallbacks[] = $abstract;
-        } else {
+        if ($this->isTypeAbstract($abstract)) {
             $this->resolvingCallbacks[$abstract][] = $callback;
+
+            return;
         }
+
+        $this->resolvingAliasWordCallables[$abstract][] = $callback;
     }
 
     /**
@@ -1022,13 +1063,36 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
      */
     public function afterResolving(array|string $abstract, callable|null $callback = null): void
     {
+        if (!\is_string($abstract)) {
+            if (null === $callback) {
+                $this->globalAfterResolvingCallbacks[] = $abstract;
+            }
+
+            return;
+        }
+
+        if (null === $callback) {
+            return;
+        }
+
         $abstract = $this->getAlias($abstract);
 
-        if (null === $callback && !\is_string($abstract)) {
-            $this->globalAfterResolvingCallbacks[] = $abstract;
-        } else {
+        if ($this->isTypeAbstract($abstract)) {
             $this->afterResolvingCallbacks[$abstract][] = $callback;
+
+            return;
         }
+
+        $this->afterResolvingAliasWordCallables[$abstract][] = $callback;
+    }
+
+    /**
+     * A type matches subclasses and implementations in a loop, an alias word only by key
+     */
+    protected function isTypeAbstract(string $abstract): bool
+    {
+        // a namespaced name is a type and needs no autoload; only global names are checked
+        return \str_contains($abstract, '\\') || \class_exists($abstract) || \interface_exists($abstract);
     }
 
     /**
@@ -1061,6 +1125,10 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
                 $parameters,
                 $this->getBeforeResolvingCallbacksForString($abstract)
             );
+        }
+
+        if (isset($this->beforeResolvingAliasWordCallables[$abstract])) {
+            $this->fireBeforeCallbackArray($abstract, $parameters, $this->beforeResolvingAliasWordCallables[$abstract]);
         }
     }
 
@@ -1111,6 +1179,10 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
             $this->getResolvingCallbacksForString($abstract, $object)
         );
 
+        if (isset($this->resolvingAliasWordCallables[$abstract])) {
+            $this->fireCallbackArray($object, $this->resolvingAliasWordCallables[$abstract]);
+        }
+
         $this->fireAfterResolvingCallbacksForString($abstract, $object);
     }
 
@@ -1144,6 +1216,10 @@ class Container implements ArrayAccess, ContainerContract, CachesConfiguration, 
             $object,
             $this->getAfterResolvingCallbacksForString($abstract, $object)
         );
+
+        if (isset($this->afterResolvingAliasWordCallables[$abstract])) {
+            $this->fireCallbackArray($object, $this->afterResolvingAliasWordCallables[$abstract]);
+        }
     }
 
     /**

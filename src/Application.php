@@ -1212,6 +1212,9 @@ class Application extends Container implements ApplicationContract
         $this->ranServiceBinders = [];
         $this->loadedConfigurations = [];
         $this->afterResolvingCallbacks = [];
+        $this->beforeResolvingAliasWordCallables = [];
+        $this->resolvingAliasWordCallables = [];
+        $this->afterResolvingAliasWordCallables = [];
 
         $this->router = null;
         $this->dispatcher = null;
