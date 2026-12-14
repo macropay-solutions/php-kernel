@@ -81,6 +81,7 @@
     },
     "require-dev": {
         "aws/aws-sdk-php": "^3.322",
+        "doctrine/dbal": "^3.5.1",
         "league/commonmark": "^2.6",
         "league/flysystem": "^3.0.16",
         "mockery/mockery": "^1.6.12",
@@ -100,6 +101,7 @@
         "ext-pcntl": "*",
         "ext-posix": "*",
         "ext-redis": "*",
+        "doctrine/dbal": "Required to change, drop and rename columns on SQLite and to register custom Doctrine types (^3.5.1).",
         "guzzlehttp/guzzle": "Required to use the NotPwnedVerifier(^7.5).",
         "league/commonmark": "Required for Markdown mailables (^2.6)",
         "macropay-solutions/php-crufd-wizard": "*",
