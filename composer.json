@@ -81,7 +81,7 @@
     },
     "require-dev": {
         "aws/aws-sdk-php": "^3.322",
-        "doctrine/dbal": "^3.5.1",
+        "doctrine/dbal": "^3.5.1 || ^4.0.0",
         "league/commonmark": "^2.6",
         "league/flysystem": "^3.0.16",
         "mockery/mockery": "^1.6.12",
