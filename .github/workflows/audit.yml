@@ -1,0 +1,33 @@
+name: audit
+
+on:
+  push:
+    branches: [ "production" ]
+  pull_request:
+    branches: [ "production" ]
+  schedule:
+    # every Monday at 06:17 UTC, so new advisories are noticed without a push
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  composer-audit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+
+      - name: Install Dependencies
+        run: composer install --no-cache --no-interaction --prefer-dist --no-progress --no-dev
+
+      - name: Audit Dependencies
+        run: composer audit --no-dev

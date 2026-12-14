@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # pull requests for outdated or vulnerable composer packages
+  - package-ecosystem: "composer"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  # keeps the pinned action hashes current (it reads the "# version" comments)
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
