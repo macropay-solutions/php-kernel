@@ -161,7 +161,7 @@ class WorkCommand extends Command
         static::$activeInstance = $this;
 
         $events = $this->app->make('events');
-        
+
         $events->listen(JobProcessing::class, [self::class, 'onJobProcessing']);
         $events->listen(JobProcessed::class, [self::class, 'onJobProcessed']);
         $events->listen(JobReleasedAfterException::class, [self::class, 'onJobReleasedAfterException']);

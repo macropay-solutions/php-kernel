@@ -179,7 +179,7 @@ class SendQueuedNotifications implements ShouldQueue, StorableCallable
         $callable->tries = $this->tries;
         $callable->timeout = $this->timeout;
         $callable->maxExceptions = $this->maxExceptions;
-        
+
         $callable->messageGroup = $this->notification->messageGroup ??
             (\method_exists($this->notification, 'messageGroup') ? (string)$this->notification->messageGroup() : null);
         $callable->deduplicationId = \method_exists($this->notification, 'deduplicationId') ?
@@ -243,7 +243,7 @@ class SendQueuedNotifications implements ShouldQueue, StorableCallable
         if (\method_exists($wrapper, 'setJob')) {
             $wrapper->setJob($job);
         }
-        
+
         // Forward the job instance to the inner notification if it interacts with the queue
         if (\method_exists($notification, 'setJob')) {
             $notification->setJob($job);

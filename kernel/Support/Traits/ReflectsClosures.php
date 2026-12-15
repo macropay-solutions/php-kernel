@@ -83,7 +83,7 @@ trait ReflectsClosures
                 ? null
                 : Reflector::getParameterClassName($parameter);
         }
-        
+
         return $types;
     }
 }

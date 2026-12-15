@@ -113,7 +113,7 @@ trait Authenticatable
      *
      * Automatically rotates the remember token whenever the password is changed,
      * while protecting against stale form payloads overwriting the new token.
-     * 
+     *
      * @warning Direct query builder updates (e.g., `User::query()->where(...)->update(['password' => ...])`)
      *  bypass this method entirely. Always supply an explicit `remember_token` in bulk update
      *  arrays to prevent session invalidation bypasses

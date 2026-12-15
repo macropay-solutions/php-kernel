@@ -104,7 +104,7 @@ class BroadcastEvent implements ShouldQueue, StorableCallable
     {
         $name = \method_exists($this->event, 'broadcastAs') ? $this->event->broadcastAs() : \get_class($this->event);
         $channels = \MacropaySolutions\Kernel\Support\Arr::wrap($this->event->broadcastOn());
-        
+
         $formattedChannels = [];
 
         foreach ($channels as $channel) {
@@ -131,7 +131,7 @@ class BroadcastEvent implements ShouldQueue, StorableCallable
         $callable->tries = $this->tries;
         $callable->backoff = $this->backoff;
         $callable->maxExceptions = $this->maxExceptions;
-        
+
         $callable->messageGroup = $this->event->messageGroup ??
             (\method_exists($this->event, 'messageGroup') ? (string)$this->event->messageGroup() : null);
         $callable->deduplicationId =
