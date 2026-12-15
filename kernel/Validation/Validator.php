@@ -1034,6 +1034,18 @@ class Validator implements ValidatorContract
                 'Bail',
                 'File',
                 'Image',
+                // a file of another type: dimensions() and the other file rules would only read it for nothing
+                'Mimes',
+                'Mimetypes',
+                'Extensions',
+                // a malformed value: later rules would only parse it again
+                'Uuid',
+                'Ulid',
+                'Date',
+                'DateFormat',
+                'Json',
+                // a value too big for the expensive rules after it (regex, dns, dimensions)
+                'Max',
                 \MacropaySolutions\Kernel\Validation\Rules\File::class,
                 \MacropaySolutions\Kernel\Validation\Rules\ImageFile::class,
                 \MacropaySolutions\Kernel\Validation\Rules\Enum::class,

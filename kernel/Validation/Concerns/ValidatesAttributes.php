@@ -704,7 +704,7 @@ trait ValidatesAttributes
 
         $dimensions = method_exists($value, 'dimensions')
             ? $value->dimensions()
-            : @getimagesize($value->getRealPath());
+            : \MacropaySolutions\Kernel\Http\UploadedFile::imageDimensions((string)$value->getRealPath());
 
         if (!$dimensions) {
             return false;
