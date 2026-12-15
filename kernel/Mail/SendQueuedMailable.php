@@ -108,14 +108,14 @@ class SendQueuedMailable implements StorableCallable
 
         $callable = CallQueuedCallable::createFrom($this->mailable, [self::class, 'executeStorable', $payload]);
         $callable->onFailure([self::class, 'executeFailedStorable', $payload]);
-        
+
         $callable->connection = $this->connection;
         $callable->queue = $this->queue;
         // createFrom() already took them from the mailable, also from its tries() / backoff() methods: keep those
         $callable->timeout = $this->timeout ?? $callable->timeout;
         $callable->tries = $this->tries ?? $callable->tries;
         $callable->maxExceptions = $this->maxExceptions ?? $callable->maxExceptions;
-        
+
         $callable->messageGroup = $this->mailable->messageGroup ??
             (\method_exists($this->mailable, 'messageGroup') ? (string)$this->mailable->messageGroup() : null);
         $callable->deduplicationId = \method_exists($this->mailable, 'deduplicationId') ?

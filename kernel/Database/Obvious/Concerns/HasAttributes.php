@@ -429,7 +429,7 @@ trait HasAttributes
         if (
             isset($value) &&
             !\is_int($value) &&
-            !\is_string($value) && 
+            !\is_string($value) &&
             !($value instanceof \BackedEnum)
         ) {
             throw new \RuntimeException(\sprintf(
@@ -554,7 +554,7 @@ trait HasAttributes
         if (
             isset($this->attributes[$key]) &&
             !\is_int($this->attributes[$key]) &&
-            !\is_string($this->attributes[$key]) && 
+            !\is_string($this->attributes[$key]) &&
             !($this->attributes[$key] instanceof \BackedEnum)
         ) {
             throw new \RuntimeException(\sprintf(

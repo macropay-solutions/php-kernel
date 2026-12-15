@@ -20,7 +20,7 @@ class HtmlToExcelExporter
      * excellent for styled reports but is NOT suitable for massive dataset exports.
      *
      * @throws \Throwable
-     * 
+     *
      * @example for $configureSpreadsheet
      *
      *    function (Spreadsheet $spreadsheet) {
