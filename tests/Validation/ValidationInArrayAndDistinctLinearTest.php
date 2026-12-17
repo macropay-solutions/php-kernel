@@ -11,11 +11,11 @@ class ValidationInArrayAndDistinctLinearTest extends TestCase
 {
     public function testInArrayIsLinearOnLargeArrays(): void
     {
-        $values = \array_map('strval', \range(1, 5000));
-        $start = \hrtime(true);
+        $this->assertLinear(function (int $count): void {
+            $values = \array_map('strval', \range(1, $count));
 
-        $this->assertTrue($this->validator(['a' => $values, 'b' => $values], ['a.*' => 'in_array:b.*'])->passes());
-        $this->assertLessThan(1500, (\hrtime(true) - $start) / 1e6);
+            $this->assertTrue($this->validator(['a' => $values, 'b' => $values], ['a.*' => 'in_array:b.*'])->passes());
+        });
     }
 
     public function testInArrayKeepsItsComparisons(): void
@@ -33,13 +33,11 @@ class ValidationInArrayAndDistinctLinearTest extends TestCase
 
     public function testDistinctIsLinearWithManyEmptyArrays(): void
     {
-        $values = \array_merge(\array_map('strval', \range(1, 8000)), \array_fill(0, 8000, []));
-        $start = \hrtime(true);
+        $this->assertLinear(function (int $count): void {
+            $values = \array_merge(\array_map('strval', \range(1, $count)), \array_fill(0, $count, []));
 
-        $validator = $this->validator(['a' => $values], ['a.*' => 'distinct']);
-
-        $this->assertSame(8000, $validator->errors()->count());
-        $this->assertLessThan(1500, (\hrtime(true) - $start) / 1e6);
+            $this->assertSame($count, $this->validator(['a' => $values], ['a.*' => 'distinct'])->errors()->count());
+        });
     }
 
     public function testDistinctStillFindsEqualEmptyArraysAndFalsyValues(): void
@@ -51,6 +49,26 @@ class ValidationInArrayAndDistinctLinearTest extends TestCase
         $this->assertSame(['a.1', 'a.2'], $withFalse->errors()->keys());
 
         $this->assertTrue($this->validator(['a' => ['x', [], 'y']], ['a.*' => 'distinct'])->passes());
+    }
+
+    private function assertLinear(\Closure $run): void
+    {
+        $run(500);
+
+        $this->assertLessThan(3, $this->fastest($run, 4000) / $this->fastest($run, 2000));
+    }
+
+    private function fastest(\Closure $run, int $count): float
+    {
+        $times = [];
+
+        foreach ([1, 2, 3] as $ignored) {
+            $start = \hrtime(true);
+            $run($count);
+            $times[] = \hrtime(true) - $start;
+        }
+
+        return (float)\min($times);
     }
 
     private function validator(array $data, array $rules): Validator

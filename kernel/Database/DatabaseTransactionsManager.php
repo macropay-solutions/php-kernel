@@ -53,11 +53,11 @@ class DatabaseTransactionsManager
             $newTransaction = new DatabaseTransactionRecord(
                 $connection,
                 $level,
-                $this->currentTransaction[$connection] ?? null
+                $this->currentTransaction[(string)$connection] ?? null
             )
         );
 
-        $this->currentTransaction[$connection] = $newTransaction;
+        $this->currentTransaction[(string)$connection] = $newTransaction;
     }
 
     /**
@@ -72,8 +72,8 @@ class DatabaseTransactionsManager
     {
         $this->stageTransactions($connection, $levelBeingCommitted);
 
-        if (isset($this->currentTransaction[$connection])) {
-            $this->currentTransaction[$connection] = $this->currentTransaction[$connection]->parent;
+        if (isset($this->currentTransaction[(string)$connection])) {
+            $this->currentTransaction[(string)$connection] = $this->currentTransaction[(string)$connection]->parent;
         }
 
         if (
@@ -189,7 +189,7 @@ class DatabaseTransactionsManager
      */
     protected function removeAllTransactionsForConnection($connection)
     {
-        $this->currentTransaction[$connection] = null;
+        $this->currentTransaction[(string)$connection] = null;
 
         $this->pendingTransactions = $this->pendingTransactions->reject(
             fn($transaction) => $transaction->connection == $connection

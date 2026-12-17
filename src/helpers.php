@@ -1179,7 +1179,7 @@ namespace {
             $segments = \is_array($key) ? \array_values($key) : \explode('.', $key);
 
             if ([] === $segments) {
-                $segments = [null];
+                $segments = [''];
             }
 
             $last = \count($segments) - 1;
