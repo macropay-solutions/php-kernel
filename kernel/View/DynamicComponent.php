@@ -6,6 +6,7 @@ use MacropaySolutions\Kernel\Container\Container;
 use MacropaySolutions\Kernel\Support\Str;
 use MacropaySolutions\Kernel\View\Compilers\ComponentTagCompiler;
 use MacropaySolutions\Kernel\View\Compilers\TemplateCompiler;
+use InvalidArgumentException;
 
 class DynamicComponent extends Component
 {
@@ -19,7 +20,7 @@ class DynamicComponent extends Component
     /**
      * The component tag compiler instance.
      *
-     * @var \MacropaySolutions\Kernel\View\Compilers\TemplateTagCompiler
+     * @var \MacropaySolutions\Kernel\View\Compilers\ComponentTagCompiler
      */
     protected static $compiler;
 
@@ -50,6 +51,10 @@ class DynamicComponent extends Component
      */
     public function __construct(string $component)
     {
+        if (1 !== \preg_match('/^[\w\-:.]+$/D', $component)) {
+            throw new InvalidArgumentException('Invalid component name [' . $component . '].');
+        }
+
         $this->component = $component;
     }
 
@@ -78,6 +83,14 @@ EOF;
 
         return function ($data) use ($template) {
             $bindings = $this->bindings($class = $this->classForComponent());
+
+            foreach ($bindings as $key) {
+                if (!\is_string($key) || 1 !== \preg_match('/^[a-zA-Z_][\w\-:.]*$/D', $key)) {
+                    throw new InvalidArgumentException(
+                        'Invalid attribute name [' . $key . '] for component [' . $this->component . '].'
+                    );
+                }
+            }
 
             return str_replace(
                 [
@@ -175,8 +188,14 @@ EOF;
     protected function compileSlots(array $slots)
     {
         return collect($slots)->map(function ($slot, $name) {
-            return $name === '__default' ? null : '<x-slot name="' . $name . '" ' . ((string)$slot->attributes) .
-                '>{{ $' . $name . ' }}</x-slot>';
+            if (1 !== \preg_match('/^[a-zA-Z_]\w*$/D', (string)$name)) {
+                throw new InvalidArgumentException(
+                    'Invalid slot name [' . $name . '] for component [' . $this->component . '].'
+                );
+            }
+
+            return $name === '__default' ? null : '<x-slot name="' . $name . '" :attributes="$' . $name .
+                '->attributes">{{ $' . $name . ' }}</x-slot>';
         })->filter()->implode(PHP_EOL);
     }
 

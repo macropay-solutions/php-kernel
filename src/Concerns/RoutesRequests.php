@@ -143,9 +143,9 @@ trait RoutesRequests
      */
     public function dispatch(FrameworkRequest $request): SymfonyResponse
     {
-        [$method, $pathInfo] = $this->parseIncomingRequest($request);
-
         try {
+            [$method, $pathInfo] = $this->parseIncomingRequest($request);
+
             return $this->prepareResponse($this->sendRequestThroughPipeline(
                 $request,
                 $this->middleware,
@@ -215,15 +215,18 @@ trait RoutesRequests
         }
     }
 
+    public function resolveUser($guard = null): mixed
+    {
+        return $this->make('auth')->guard($guard)->user();
+    }
+
     /**
      * Parse the incoming request and return the method and path info.
      */
     protected function parseIncomingRequest(FrameworkRequest $request): array
     {
         if ($this->bound('auth')) {
-            $request->setUserResolver(function ($guard = null) {
-                return $this->make('auth')->guard($guard)->user();
-            });
+            $request->setCallableUserResolver([$this, 'resolveUser']);
         }
 
         $this->instances[Request::class] = $request;

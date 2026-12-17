@@ -23,7 +23,12 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Application as ConsoleApplication;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
 use Symfony\Component\ErrorHandler\ErrorRenderer\HtmlErrorRenderer;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
+use Symfony\Component\HttpFoundation\Exception\ConflictingHeadersException;
+use Symfony\Component\HttpFoundation\Exception\JsonException as HttpJsonException;
+use Symfony\Component\HttpFoundation\Exception\RequestExceptionInterface;
 use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -52,6 +57,9 @@ class Handler implements ExceptionHandler
         ModelNotFoundException::class,
         MultipleRecordsFoundException::class,
         RecordsNotFoundException::class,
+        BadRequestException::class,
+        ConflictingHeadersException::class,
+        HttpJsonException::class,
         SuspiciousOperationException::class,
         TokenMismatchException::class,
         ValidationException::class,
@@ -245,6 +253,8 @@ class Handler implements ExceptionHandler
             $e instanceof TokenMismatchException => new HttpException(419, $e->getMessage(), $e),
             $e instanceof SuspiciousOperationException => new NotFoundHttpException('Bad hostname provided.', $e),
             $e instanceof RecordsNotFoundException => new NotFoundHttpException('Not found.', $e),
+            $e instanceof RequestExceptionInterface && !$e instanceof \LogicException
+                => new BadRequestHttpException('Bad request.', $e),
             default => $e,
         };
     }
@@ -302,9 +312,7 @@ class Handler implements ExceptionHandler
             \config('app.debug', false) ? $this->renderExceptionWithSymfony($e, true) : '<html>' .
                 '<body style="display: grid; place-content: center; height: 100vh; margin: 0; text-align: center;">' .
                 '<h1>' . (
-                    $status = $this->isHttpException($e) ?
-                        $e->getStatusCode() :
-                        \min($e->getCode() ? $e->getCode() : 500, 500)
+                    $status = $this->isHttpException($e) ? $e->getStatusCode() : 500
                 ) . ': ' . __(Response::$statusTexts[$status] ?? [
                     419 => 'Page Expired'
                 ][$status] ?? 'Server Error') . '</h1></body></html>',

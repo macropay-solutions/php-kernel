@@ -50,8 +50,8 @@ class CommandsCacheCommand extends Command
                 return;
             }
 
-            $php = \PHP_BINARY;
-            $run = $this->app->basePath('run'); // Assuming your Application has a basePath method
+            $php = \escapeshellarg(\PHP_BINARY);
+            $run = \escapeshellarg($this->app->basePath('run'));
 
             \pclose(\popen("{$php} {$run} commands:clear", 'r'));
             \pclose(\popen("{$php} {$run} {$this->name} --is-retry", 'r'));

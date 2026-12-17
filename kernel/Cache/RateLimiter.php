@@ -4,6 +4,7 @@ namespace MacropaySolutions\Kernel\Cache;
 
 use Closure;
 use MacropaySolutions\Kernel\Contracts\Cache\Repository as Cache;
+use MacropaySolutions\Kernel\Redis\Connections\PhpRedisConnection;
 use MacropaySolutions\Kernel\Support\InteractsWithTime;
 
 class RateLimiter
@@ -57,7 +58,27 @@ class RateLimiter
      */
     public function limiter(string $name)
     {
-        return $this->limiters[$name] ?? null;
+        if (null === ($limiter = $this->limiters[$name] ?? null)) {
+            return null;
+        }
+
+        return static function (...$args) use ($limiter) {
+            $result = $limiter(...$args);
+
+            if (!\is_array($result)) {
+                return $result;
+            }
+
+            $keys = \array_count_values(\array_map(static fn($limit): string => (string)$limit->key, $result));
+
+            foreach ($result as $limit) {
+                if (1 < $keys[(string)$limit->key]) {
+                    $limit->key = $limit->fallbackKey();
+                }
+            }
+
+            return $result;
+        };
     }
 
     /**
@@ -134,13 +155,13 @@ class RateLimiter
             $decaySeconds
         );
 
-        $added = $this->cache->add($key, 0, $decaySeconds);
+        $added = $this->withoutSerializationOrCompression(fn() => $this->cache->add($key, 0, $decaySeconds));
 
         $hits = (int)$this->cache->increment($key, $amount);
 
         // the key expired between add() and increment(): increment() created it without a TTL
         if (!$added && $hits == $amount) {
-            $this->cache->put($key, $amount, $decaySeconds);
+            $this->withoutSerializationOrCompression(fn() => $this->cache->put($key, $amount, $decaySeconds));
         }
 
         return $hits;
@@ -156,7 +177,7 @@ class RateLimiter
     {
         $key = $this->cleanRateLimiterKey($key);
 
-        return $this->cache->get($key, 0);
+        return $this->withoutSerializationOrCompression(fn() => $this->cache->get($key, 0));
     }
 
     /**
@@ -185,7 +206,7 @@ class RateLimiter
 
         $attempts = $this->attempts($key);
 
-        return $maxAttempts - $attempts;
+        return \max(0, $maxAttempts - $attempts);
     }
 
     /**
@@ -237,5 +258,18 @@ class RateLimiter
     public function cleanRateLimiterKey($key)
     {
         return preg_replace('/&([a-z])[a-z]+;/i', '$1', htmlentities($key));
+    }
+
+    /**
+     * The counter is read and written raw: INCR fails on a value serialized or compressed by phpredis.
+     */
+    protected function withoutSerializationOrCompression(callable $callback): mixed
+    {
+        $store = \method_exists($this->cache, 'getStore') ? $this->cache->getStore() : null;
+        $connection = $store instanceof RedisStore ? $store->connection() : null;
+
+        return $connection instanceof PhpRedisConnection
+            ? $connection->withoutSerializationOrCompression($callback)
+            : $callback();
     }
 }

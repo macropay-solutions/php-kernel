@@ -55,7 +55,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
     /**
      * The user resolver callback.
      *
-     * @var \Closure
+     * @var \Closure|array
      */
     protected $userResolver;
 
@@ -726,7 +726,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
         $method = $this->headers->get('X-HTTP-METHOD-OVERRIDE');
 
         if ((null === $method || '' === $method) && static::$httpMethodParameterOverride) {
-            $method = $this->request->get('_method') ?? $this->query->get('_method', 'POST');
+            $method = (string)($this->getFiltered('_method') ?: 'POST');
         }
 
         if (!\is_string($method) || '' === $method) {
@@ -804,7 +804,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
             $request->setFrameworkSession($session);
         }
 
-        $request->setUserResolver($from->getUserResolver());
+        $request->setCallableUserResolver($from->getActualUserResolver());
 
         $request->setRouteResolver($from->getRouteResolver());
 
@@ -942,7 +942,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
      */
     public function user($guard = null)
     {
-        return $this->getUserResolver()($guard);
+        return $this->getActualUserResolver()($guard);
     }
 
     /**
@@ -991,13 +991,23 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
     }
 
     /**
+     * Get the actual user resolver callback.
+     */
+    public function getActualUserResolver(): \Closure|array
+    {
+        return $this->userResolver ?? static fn() => null;
+    }
+
+    /**
      * Get the user resolver callback.
      *
      * @return \Closure
      */
     public function getUserResolver()
     {
-        return $this->userResolver ?: static fn() => null;
+        $resolver = $this->getActualUserResolver();
+
+        return $resolver instanceof \Closure ? $resolver : \Closure::fromCallable($resolver);
     }
 
     /**
@@ -1009,6 +1019,16 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
     public function setUserResolver(Closure $callback)
     {
         $this->userResolver = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Set the user resolver callable.
+     */
+    public function setCallableUserResolver(array|\Closure $callable): static
+    {
+        $this->userResolver = $callable;
 
         return $this;
     }

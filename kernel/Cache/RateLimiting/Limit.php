@@ -129,4 +129,14 @@ class Limit
 
         return $this;
     }
+
+    /**
+     * Get a key that also tells the limits of one limiter apart.
+     */
+    public function fallbackKey(): string
+    {
+        $prefix = '' !== (string)$this->key ? $this->key . ':' : '';
+
+        return $prefix . 'attempts:' . $this->maxAttempts . ':decay:' . $this->decayMinutes;
+    }
 }

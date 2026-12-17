@@ -427,46 +427,36 @@ class FileStore implements Store, LockProvider
      */
     public function refreshIfOwned(string $name, string $owner, int $seconds): bool
     {
-        $path = $this->path($name);
-
-        if (!\is_file($path)) {
+        if (!\is_file($path = $this->path($name))) {
             return false;
         }
 
-        // Open for reading and writing without clearing the file immediately
-        $file = fopen($path, 'c+');
+        $file = new LockableFile($path, 'c+');
 
-        if ($file === false) {
+        try {
+            $file->getExclusiveLock();
+        } catch (LockTimeoutException) {
+            $file->close();
+
             return false;
         }
 
         try {
-            // Attempt to get an exclusive lock without blocking
-            if (!\flock($file, LOCK_EX | LOCK_NB)) {
+            $contents = (string)$file->read();
+
+            if (
+                \strlen($contents) <= 10
+                || $this->currentTime() >= (int)\substr($contents, 0, 10)
+                || $owner !== @\unserialize(\substr($contents, 10), ['allowed_classes' => false])
+            ) {
                 return false;
             }
 
-            $size = \filesize($path);
-            $payload = $size > 0 ? \unserialize(\fread($file, $size), ['allowed_classes' => false]) : null;
-
-            // Verify the lock is still valid and owned by the requestor
-            if (!\is_array($payload) || ($payload['owner'] ?? null) !== $owner) {
-                return false;
-            }
-
-            // Calculate new expiration (using 9999999999 as standard 'forever' timestamp)
-            $expiration = $seconds > 0 ? $this->currentTime() + $seconds : 9999999999;
-            $payload['time'] = $expiration;
-
-            // Atomically clear the old data and write the new payload
-            \ftruncate($file, 0);
-            \rewind($file);
-            \fwrite($file, \serialize($payload));
+            $file->truncate()->write($this->expiration($seconds) . \serialize($owner));
 
             return true;
         } finally {
-            \flock($file, LOCK_UN);
-            \fclose($file);
+            $file->close();
         }
     }
 }

@@ -85,6 +85,44 @@ trait PacksPhpRedisValues
     }
 
     /**
+     * Run the callback with serialization and compression turned off: plain counters for INCR.
+     */
+    public function withoutSerializationOrCompression(callable $callback): mixed
+    {
+        $oldSerializer = $this->serialized() ? $this->client->getOption(Redis::OPT_SERIALIZER) : null;
+        $oldCompressor = $this->compressed() ? $this->client->getOption(Redis::OPT_COMPRESSION) : null;
+
+        if (null !== $oldSerializer) {
+            $this->client->setOption(Redis::OPT_SERIALIZER, Redis::SERIALIZER_NONE);
+        }
+
+        if (null !== $oldCompressor) {
+            $this->client->setOption(Redis::OPT_COMPRESSION, Redis::COMPRESSION_NONE);
+        }
+
+        try {
+            return $callback();
+        } finally {
+            if (null !== $oldSerializer) {
+                $this->client->setOption(Redis::OPT_SERIALIZER, $oldSerializer);
+            }
+
+            if (null !== $oldCompressor) {
+                $this->client->setOption(Redis::OPT_COMPRESSION, $oldCompressor);
+            }
+        }
+    }
+
+    /**
+     * Determine if serialization is enabled.
+     */
+    public function serialized(): bool
+    {
+        return \defined('Redis::OPT_SERIALIZER')
+            && $this->client->getOption(Redis::OPT_SERIALIZER) !== Redis::SERIALIZER_NONE;
+    }
+
+    /**
      * Determine if compression is enabled.
      *
      * @return bool

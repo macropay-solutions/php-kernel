@@ -34,7 +34,7 @@ class ComponentAttributeBag implements ArrayAccess, IteratorAggregate, JsonSeria
      */
     public function __construct(array $attributes = [])
     {
-        $this->attributes = $attributes;
+        $this->setAttributes($attributes);
     }
 
     /**
@@ -514,7 +514,11 @@ class ComponentAttributeBag implements ArrayAccess, IteratorAggregate, JsonSeria
         $string = '';
 
         foreach ($this->attributes as $key => $value) {
-            if ($value === false || is_null($value)) {
+            if (
+                $value === false
+                || is_null($value)
+                || 1 !== \preg_match('/^[^\s"\'<>\/=\x00-\x1F\x7F]+$/D', (string)$key)
+            ) {
                 continue;
             }
 
@@ -523,7 +527,7 @@ class ComponentAttributeBag implements ArrayAccess, IteratorAggregate, JsonSeria
                 $value = $key === 'x-data' ? '' : $key;
             }
 
-            $string .= ' ' . $key . '="' . str_replace('"', '\\"', trim($value)) . '"';
+            $string .= ' ' . $key . '="' . str_replace('"', '&quot;', trim($value)) . '"';
         }
 
         return trim($string);

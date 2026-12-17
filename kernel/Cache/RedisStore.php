@@ -176,14 +176,14 @@ class RedisStore extends TaggableStore implements LockProvider
     public function add($key, $value, $seconds)
     {
         $lua = "return redis.call('exists',KEYS[1])<1 and redis.call('setex',KEYS[1],ARGV[2],ARGV[1])";
+        $connection = $this->connection();
+        $value = $this->serialize($value);
 
-        return (bool)$this->connection()->eval(
-            $lua,
-            1,
-            $this->prefix . $key,
-            $this->serialize($value),
-            (int)max(1, $seconds)
-        );
+        if ($connection instanceof PhpRedisConnection) {
+            [$value] = $connection->pack([$value]);
+        }
+
+        return (bool)$connection->eval($lua, 1, $this->prefix . $key, $value, (int)max(1, $seconds));
     }
 
     /**
