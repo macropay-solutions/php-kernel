@@ -64,6 +64,8 @@ class DatabaseManager implements ConnectionResolverInterface, Macroable
      */
     protected $doctrineTypes = [];
 
+    protected array $runtimeConfigurations = [];
+
     /**
      * Create a new database manager instance.
      *
@@ -139,6 +141,8 @@ class DatabaseManager implements ConnectionResolverInterface, Macroable
             null
         );
 
+        $this->runtimeConfigurations[$name] = $config;
+
         $this->dispatchConnectionEstablishedEvent($connection);
 
         return tap($connection, fn($connection) => $this->connections[$name] = $connection);
@@ -196,6 +200,10 @@ class DatabaseManager implements ConnectionResolverInterface, Macroable
     protected function configuration($name)
     {
         $name = $name ?: $this->getDefaultConnection();
+
+        if (isset($this->runtimeConfigurations[$name])) {
+            return (new ConfigurationUrlParser())->parseConfiguration($this->runtimeConfigurations[$name]);
+        }
 
         // To get the database connection configuration, we will just pull each of the
         // connection configurations and get the configurations for the given name.
@@ -332,7 +340,7 @@ class DatabaseManager implements ConnectionResolverInterface, Macroable
 
         $this->disconnect($name);
 
-        unset($this->connections[$name]);
+        unset($this->connections[$name], $this->runtimeConfigurations[$name]);
     }
 
     /**

@@ -1176,56 +1176,92 @@ namespace {
          */
         function data_set(&$target, $key, $value, $overwrite = true)
         {
-            $segments = is_array($key) ? $key : explode('.', $key);
+            $segments = \is_array($key) ? \array_values($key) : \explode('.', $key);
 
-            if (($segment = array_shift($segments)) === '*') {
-                if (!Arr::accessible($target)) {
-                    $target = [];
-                }
+            if ([] === $segments) {
+                $segments = [null];
+            }
 
-                if ($segments) {
-                    foreach ($target as &$inner) {
-                        data_set($inner, $segments, $value, $overwrite);
-                    }
-                } elseif ($overwrite) {
-                    foreach ($target as &$inner) {
-                        $inner = $value;
-                    }
-                }
-            } elseif (Arr::accessible($target)) {
-                if ($segments) {
-                    if (!Arr::exists($target, $segment)) {
-                        $target[$segment] = [];
+            $last = \count($segments) - 1;
+            $current = &$target;
+
+            foreach ($segments as $index => $segment) {
+                $hasMore = $index < $last;
+
+                if ('*' === $segment) {
+                    if (!Arr::accessible($current)) {
+                        $current = [];
                     }
 
-                    data_set($target[$segment], $segments, $value, $overwrite);
-                } elseif ($overwrite || !Arr::exists($target, $segment)) {
-                    $target[$segment] = $value;
-                }
-            } elseif (is_object($target)) {
-                if ($segments) {
-                    if (!isset($target->{$segment})) {
-                        $target->{$segment} = [];
+                    if ($hasMore) {
+                        $rest = \array_slice($segments, $index + 1);
+
+                        foreach ($current as &$inner) {
+                            data_set($inner, $rest, $value, $overwrite);
+                        }
+
+                        return $target;
                     }
 
-                    data_set($target->{$segment}, $segments, $value, $overwrite);
-                } elseif ($overwrite || !isset($target->{$segment})) {
-                    $target->{$segment} = $value;
+                    if ($overwrite) {
+                        foreach ($current as &$inner) {
+                            $inner = $value;
+                        }
+                    }
+
+                    return $target;
                 }
-            } else {
+
+                if (Arr::accessible($current)) {
+                    if ($hasMore) {
+                        if (!Arr::exists($current, $segment)) {
+                            $current[$segment] = [];
+                        }
+
+                        $current = &$current[$segment];
+
+                        continue;
+                    }
+
+                    if ($overwrite || !Arr::exists($current, $segment)) {
+                        $current[$segment] = $value;
+                    }
+
+                    return $target;
+                }
+
+                if (\is_object($current)) {
+                    if ($hasMore) {
+                        if (!isset($current->{$segment})) {
+                            $current->{$segment} = [];
+                        }
+
+                        $current = &$current->{$segment};
+
+                        continue;
+                    }
+
+                    if ($overwrite || !isset($current->{$segment})) {
+                        $current->{$segment} = $value;
+                    }
+
+                    return $target;
+                }
+
                 // a scalar is an existing value: without overwrite it is kept
-                if (!$overwrite && null !== $target) {
+                if (!$overwrite && null !== $current) {
                     return $target;
                 }
 
                 // null (or a scalar being overwritten) is replaced by an array that receives the value
-                $target = [];
+                if ($hasMore) {
+                    $current = [$segment => []];
+                    $current = &$current[$segment];
 
-                if ($segments) {
-                    data_set($target[$segment], $segments, $value, $overwrite);
-                } else {
-                    $target[$segment] = $value;
+                    continue;
                 }
+
+                $current = [$segment => $value];
             }
 
             return $target;

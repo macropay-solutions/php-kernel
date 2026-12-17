@@ -66,8 +66,12 @@ class Markdown
         $previous = self::$escapingEchoes;
         self::$escapingEchoes = true;
 
+        $this->view->flushFinderCache();
+
         try {
-            $contents = $this->view->make($view, $data)->render();
+            $contents = $this->view->replaceNamespace('mail', $this->htmlComponentPaths())
+                ->make($view, $data)
+                ->render();
         } finally {
             self::$escapingEchoes = $previous;
         }
@@ -122,6 +126,17 @@ class Markdown
     public static function escapeEcho(string $html): string
     {
         return \strtr($html, ['\\' => '\\\\', '[' => '\\[', ']' => '\\]']);
+    }
+
+    public static function safeUrl($url)
+    {
+        $value = \html_entity_decode((string)$url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        if (1 !== \preg_match('/^([a-z][a-z0-9+.\-]*):/i', \preg_replace('/[\x00-\x20\x7F]+/', '', $value), $matches)) {
+            return $url;
+        }
+
+        return \in_array(\strtolower($matches[1]), ['http', 'https', 'mailto'], true) ? $url : '#';
     }
 
     /**

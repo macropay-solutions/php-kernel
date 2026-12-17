@@ -20,7 +20,11 @@ trait DetectsConcurrencyErrors
             return true;
         }
 
-        $message = $e->getMessage();
+        $message = DetectableErrorMessage::of($e);
+
+        if (null === $message) {
+            return false;
+        }
 
         return Str::contains($message, [
             'Deadlock found when trying to get lock',

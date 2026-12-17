@@ -75,14 +75,14 @@ class CallQueuedHandler
             $command = $this->setJobInstanceIfNecessary(
                 $job,
                 $this->getCommand($data)
-            );
-
-            $this->dispatch($job, $command, $lockAlreadyReleased);
+            )->restoreArguments();
         } catch (ModelNotFoundException $e) {
             $this->handleModelNotFound($job, $e);
 
             return;
         }
+
+        $this->dispatch($job, $command, $lockAlreadyReleased);
 
         if (!$job->isReleased() && !$command instanceof ShouldBeUniqueUntilProcessing) {
             $this->ensureUniqueJobLockIsReleased($command, $job);

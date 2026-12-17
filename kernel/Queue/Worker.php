@@ -800,7 +800,7 @@ class Worker
                 \base64_encode($error),
                 $connectionName,
                 '--name=' . $options->name,
-                '--queue=' . $queue,
+                '--queue=' . ('' !== (string)$job->getQueue() ? (string)$job->getQueue() : $queue),
             ];
 
             foreach ($arguments as $k => $argument) {

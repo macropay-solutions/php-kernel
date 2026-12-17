@@ -57,7 +57,9 @@ class DynamoDbLock extends Lock
 
     public function refresh(?int $seconds = null): bool
     {
-        return $this->dynamo->refreshTTL($this->name, $seconds ?? $this->seconds);
+        $seconds ??= $this->seconds;
+
+        return $this->dynamo->refreshIfOwned($this->name, $this->owner, $seconds > 0 ? $seconds : 86400);
     }
 
     /**

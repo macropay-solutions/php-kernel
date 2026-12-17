@@ -4,9 +4,14 @@ namespace MacropaySolutions\Kernel\Http\Middleware;
 
 use Closure;
 use Symfony\Component\HttpFoundation\ParameterBag;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class TransformsRequest
 {
+    protected int $maxKeyBytes = 20 * 1024 * 1024;
+
+    protected int $keyBytes = 0;
+
     /**
      * Handle an incoming request.
      *
@@ -16,6 +21,7 @@ class TransformsRequest
      */
     public function handle($request, Closure $next)
     {
+        $this->keyBytes = 0;
         $this->clean($request);
 
         return $next($request);
@@ -53,7 +59,15 @@ class TransformsRequest
      */
     protected function cleanArray(array $data, $keyPrefix = '')
     {
+        $prefixLength = \strlen((string)$keyPrefix);
+
         foreach ($data as $key => $value) {
+            $this->keyBytes += $prefixLength + \strlen((string)$key);
+
+            if ($this->keyBytes > $this->maxKeyBytes) {
+                throw new HttpException(413, 'The cumulative size of the input keys is too large.');
+            }
+
             $data[$key] = $this->cleanValue($keyPrefix . $key, $value);
         }
 

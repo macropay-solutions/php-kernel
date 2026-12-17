@@ -300,6 +300,17 @@ class CallQueuedCallable implements ShouldQueue
         );
     }
 
+    public function restoreArguments(): static
+    {
+        $restorer = new SerializesModelsHelper();
+
+        foreach (($this->storableCallable[2] ?? []) as $key => $value) {
+            $this->storableCallable[2][$key] = $restorer->restorePropertyValue($value);
+        }
+
+        return $this;
+    }
+
     /**
      * Add a callback to be executed if the job fails.
      */
@@ -467,7 +478,7 @@ class CallQueuedCallable implements ShouldQueue
                     && \array_key_exists('d', $details)
                     && !$container->has($details['c'])
                 ) {
-                    $args[] = $details['d'];
+                    $args[] = BoundMethod::getParameterDefaultValue($details, $callback[0], $callback[1], $paramName);
 
                     continue;
                 }
@@ -476,7 +487,12 @@ class CallQueuedCallable implements ShouldQueue
                     $args[] = $container->make($details['c']);
                 } catch (BindingResolutionException $ex) {
                     if (\array_key_exists('d', $details)) {
-                        $args[] = $details['d'];
+                        $args[] = BoundMethod::getParameterDefaultValue(
+                            $details,
+                            $callback[0],
+                            $callback[1],
+                            $paramName
+                        );
 
                         continue;
                     }
@@ -491,7 +507,7 @@ class CallQueuedCallable implements ShouldQueue
                 !$container::DEFAULT_PARAMETER_TAKES_PRECEDENCE_WHEN_AUTOWIRING
                 && \array_key_exists('d', $details)
             ) {
-                $args[] = $details['d'];
+                $args[] = BoundMethod::getParameterDefaultValue($details, $callback[0], $callback[1], $paramName);
 
                 continue;
             }
@@ -572,7 +588,7 @@ class CallQueuedCallable implements ShouldQueue
                     && \array_key_exists('d', $details)
                     && !$container->has($details['c'])
                 ) {
-                    $args[] = $details['d'];
+                    $args[] = BoundMethod::getParameterDefaultValue($details, $target[0], $target[1], $paramName);
 
                     continue;
                 }
@@ -581,7 +597,7 @@ class CallQueuedCallable implements ShouldQueue
                     $args[] = $container->make($details['c']);
                 } catch (BindingResolutionException $ex) {
                     if (\array_key_exists('d', $details)) {
-                        $args[] = $details['d'];
+                        $args[] = BoundMethod::getParameterDefaultValue($details, $target[0], $target[1], $paramName);
 
                         continue;
                     }
@@ -596,7 +612,7 @@ class CallQueuedCallable implements ShouldQueue
                 !$container::DEFAULT_PARAMETER_TAKES_PRECEDENCE_WHEN_AUTOWIRING
                 && \array_key_exists('d', $details)
             ) {
-                $args[] = $details['d'];
+                $args[] = BoundMethod::getParameterDefaultValue($details, $target[0], $target[1], $paramName);
 
                 continue;
             }

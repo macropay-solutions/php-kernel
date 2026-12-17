@@ -46,7 +46,8 @@ class MarkdownEchoesAndLaterQueueTest extends TestCase
 
     private function render(string $name): string
     {
-        $markdown = (new \ReflectionClass(Markdown::class))->newInstanceWithoutConstructor();
+        $markdown = (new \ReflectionClass(MarkdownEchoesAndLaterQueueTestMarkdown::class))
+            ->newInstanceWithoutConstructor();
         (new \ReflectionProperty($markdown, 'view'))->setValue($markdown, new MarkdownEchoesAndLaterQueueTestView());
 
         return (string)$markdown->render('mail', ['name' => $name], new MarkdownEchoesAndLaterQueueTestInliner());
@@ -78,6 +79,23 @@ class MarkdownEchoesAndLaterQueueTestView
     public function exists(string $view): bool
     {
         return false;
+    }
+
+    public function flushFinderCache(): void
+    {
+    }
+
+    public function replaceNamespace(string $namespace, array $hints): static
+    {
+        return $this;
+    }
+}
+
+class MarkdownEchoesAndLaterQueueTestMarkdown extends Markdown
+{
+    protected function componentPaths()
+    {
+        return [];
     }
 }
 

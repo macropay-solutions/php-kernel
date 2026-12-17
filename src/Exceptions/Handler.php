@@ -19,6 +19,7 @@ use MacropaySolutions\Kernel\Session\TokenMismatchException;
 use MacropaySolutions\Kernel\Support\Arr;
 use MacropaySolutions\Kernel\Support\Str;
 use MacropaySolutions\Kernel\Validation\ValidationException;
+use MacropaySolutions\Kernel\View\ViewException;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Application as ConsoleApplication;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
@@ -169,8 +170,14 @@ class Handler implements ExceptionHandler
         }
         // -------------------------------------------------------------
 
-        if (method_exists($e, 'render')) {
-            return $e->render($request);
+        if (\method_exists($e, 'render')) {
+            if (null !== ($response = $e->render($request)) && false !== $response) {
+                return $response;
+            }
+
+            if ($e instanceof ViewException && null !== $e->getPrevious()) {
+                return $this->render($request, $e->getPrevious());
+            }
         } elseif ($e instanceof Responsable) {
             return $e->toResponse($request);
         }

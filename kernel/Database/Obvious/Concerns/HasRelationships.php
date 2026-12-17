@@ -459,12 +459,43 @@ trait HasRelationships
                     && (\str_starts_with($relation, 'set') || !\str_starts_with($relation, 'get'))
                 )
                 && !\method_exists($this instanceof Model ? Model::class : self::class, $relation)
-                && \in_array(
-                    $relation,
-                    (static fn($model): array => \get_class_methods($model) ?? [])->bindTo(null, null)($this) ?? [],
-                    true
-                ) ? static::unbindClosure(fn(...$args): mixed => $this->$relation(...$args)) : false
+                && static::isPublicMethodTypedAsRelation($relation)
+                    ? static::methodRelationClosure($relation) : false
             ))) ?: null;
+    }
+
+    private static function methodRelationClosure(string $method): \Closure
+    {
+        // unbind not needed in static method
+        return fn(...$args): mixed => $this->$method(...$args);
+    }
+
+    private static function isPublicMethodTypedAsRelation(string $method): bool
+    {
+        if (!\method_exists(static::class, $method)) {
+            return false;
+        }
+
+        $reflection = new \ReflectionMethod(static::class, $method);
+
+        if (!$reflection->isPublic() || $reflection->isStatic()) {
+            return false;
+        }
+
+        $returnType = $reflection->getReturnType();
+        $types = $returnType instanceof \ReflectionUnionType ? $returnType->getTypes() : [$returnType];
+
+        foreach ($types as $type) {
+            if (
+                !$type instanceof \ReflectionNamedType
+                || $type->isBuiltin()
+                || !\is_a($type->getName(), Relation::class, true)
+            ) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -495,9 +526,7 @@ trait HasRelationships
                     : [$returnType] as $type
             ) {
                 if ($type instanceof \ReflectionNamedType && \is_subclass_of($type->getName(), Relation::class)) {
-                    self::$segregatedRelationsGlobalMap[static::class][$name] = static::unbindClosure(
-                        fn(...$args): mixed => $this->$name(...$args)
-                    );
+                    self::$segregatedRelationsGlobalMap[static::class][$name] = static::methodRelationClosure($name);
 
                     break;
                 }

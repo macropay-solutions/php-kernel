@@ -12,7 +12,7 @@ class MySqlConnector extends Connector implements ConnectorInterface
      * @param array $config
      * @return \PDO
      */
-    public function connect(array $config)
+    public function connect(#[\SensitiveParameter] array $config)
     {
         $dsn = $this->getDsn($config);
 
@@ -24,7 +24,7 @@ class MySqlConnector extends Connector implements ConnectorInterface
         $connection = $this->createConnection($dsn, $config, $options);
 
         if (!empty($config['database'])) {
-            $connection->exec("use `{$config['database']}`;");
+            $connection->exec('use `' . \str_replace('`', '``', (string)$config['database']) . '`;');
         }
 
         $this->configureIsolationLevel($connection, $config);
@@ -136,7 +136,8 @@ class MySqlConnector extends Connector implements ConnectorInterface
      */
     protected function getSocketDsn(array $config)
     {
-        return "mysql:unix_socket={$config['unix_socket']};dbname={$config['database']}";
+        return 'mysql:unix_socket=' . $this->dsnValue('unix_socket', $config['unix_socket'])
+            . ';dbname=' . $this->dsnValue('database', $config['database'] ?? '');
     }
 
     /**
@@ -147,10 +148,11 @@ class MySqlConnector extends Connector implements ConnectorInterface
      */
     protected function getHostDsn(array $config)
     {
-        extract($config, EXTR_SKIP);
+        $host = $this->dsnValue('host', $config['host'] ?? '');
+        $database = $this->dsnValue('database', $config['database'] ?? '');
 
-        return isset($port)
-            ? "mysql:host={$host};port={$port};dbname={$database}"
+        return isset($config['port'])
+            ? "mysql:host={$host};port={$this->dsnValue('port', $config['port'])};dbname={$database}"
             : "mysql:host={$host};dbname={$database}";
     }
 

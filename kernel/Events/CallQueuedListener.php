@@ -49,7 +49,7 @@ class CallQueuedListener implements ShouldQueue, StorableCallable
     /**
      * The number of seconds to wait before retrying a job that encountered an uncaught exception.
      */
-    public ?int $backoff = null;
+    public null|int|string|array $backoff = null;
 
     public ?int $retryUntil = null;
 

@@ -136,7 +136,7 @@ class DatabaseTransactionsManager
         $before = $this->pendingTransactions->merge($this->committedTransactions)->all();
 
         try {
-            $this->removeRolledBackTransactions($connection, $newTransactionLevel);
+            $this->removeRolledBackTransactions((string)$connection, (int)$newTransactionLevel);
         } finally {
             // the discarded transactions (including committed savepoints nested in them) run their rollback callbacks
             $kept = $this->pendingTransactions->merge($this->committedTransactions)->all();

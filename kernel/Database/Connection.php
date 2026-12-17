@@ -1007,7 +1007,7 @@ class Connection implements ConnectionInterface, Macroable
      */
     protected function tryAgainIfCausedByLostConnection(QueryException $e, $query, $bindings, Closure $callback)
     {
-        if ($this->causedByLostConnection($e->getPrevious())) {
+        if ($this->causedByLostConnection($e)) {
             $this->reconnect();
 
             return $this->runQueryCallback($query, $bindings, $callback);

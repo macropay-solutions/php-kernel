@@ -511,7 +511,7 @@ class Gate implements GateContract
     {
         try {
             $parameters = BoundMethod::getAndCachePrecompiledAutoWiringClassMethodParametersMapForClassAndMethod(
-                $class,
+                \is_object($class) ? $class::class : $class,
                 $method
             );
         } catch (\Exception) {

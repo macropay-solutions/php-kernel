@@ -10,6 +10,7 @@ use MacropaySolutions\Kernel\Session\SymfonySessionDecorator;
 use MacropaySolutions\Kernel\Support\Arr;
 use MacropaySolutions\Kernel\Support\Str;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\Exception\SessionNotFoundException;
 use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
 use Symfony\Component\HttpFoundation\FileBag;
@@ -85,9 +86,13 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
             \str_contains($contentType, '/json')
             || \str_contains($contentType, '+json')
         ) {
+            if (static::hasTooManyJsonElements((string)($content = \file_get_contents('php://input')))) {
+                throw new BadRequestException('The JSON body has too many elements.');
+            }
+
             return new static(
                 $_GET,
-                (array)\json_decode($content = \file_get_contents('php://input'), true),
+                (array)\json_decode($content, true),
                 [],
                 $_COOKIE,
                 $_FILES,
@@ -158,6 +163,42 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
         );
     }
 
+    public static function hasTooManyJsonElements(string $json, ?int $limit = null): bool
+    {
+        $limit ??= (int)\ini_get('max_input_vars');
+
+        if (1 > $limit) {
+            $limit = 1000;
+        }
+
+        if (\substr_count($json, ',') < $limit) {
+            return false;
+        }
+
+        $length = \strlen($json);
+        $position = 0;
+        $commas = 0;
+
+        while ($length > ($position += \strcspn($json, '",', $position))) {
+            if (',' === $json[$position++]) {
+                if (++$commas >= $limit) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            while ($length > ($position += \strcspn($json, '"\\', $position))) {
+                if ('"' === $json[$position++]) {
+                    break;
+                }
+
+                $position++;
+            }
+        }
+
+        return false;
+    }
 
     /**
      * @inheritdoc

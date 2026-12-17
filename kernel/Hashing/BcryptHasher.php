@@ -3,6 +3,7 @@
 namespace MacropaySolutions\Kernel\Hashing;
 
 use MacropaySolutions\Kernel\Contracts\Hashing\Hasher as HasherContract;
+use InvalidArgumentException;
 use RuntimeException;
 
 class BcryptHasher extends AbstractHasher implements HasherContract
@@ -21,6 +22,8 @@ class BcryptHasher extends AbstractHasher implements HasherContract
      */
     protected $verifyAlgorithm = false;
 
+    protected ?int $limit = null;
+
     /**
      * Create a new hasher instance.
      *
@@ -31,6 +34,7 @@ class BcryptHasher extends AbstractHasher implements HasherContract
     {
         $this->rounds = $options['rounds'] ?? $this->rounds;
         $this->verifyAlgorithm = $options['verify'] ?? $this->verifyAlgorithm;
+        $this->limit = isset($options['limit']) ? (int)$options['limit'] : $this->limit;
     }
 
     /**
@@ -44,6 +48,12 @@ class BcryptHasher extends AbstractHasher implements HasherContract
      */
     public function make($value, array $options = [])
     {
+        if (null !== $this->limit && \is_string($value) && \strlen($value) > $this->limit) {
+            throw new InvalidArgumentException(
+                'Value is too long to hash. Value must be at most ' . $this->limit . ' bytes.'
+            );
+        }
+
         $hash = password_hash($value, PASSWORD_BCRYPT, [
             'cost' => $this->cost($options),
         ]);

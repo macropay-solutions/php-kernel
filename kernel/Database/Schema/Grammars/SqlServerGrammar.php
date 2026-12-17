@@ -264,7 +264,7 @@ class SqlServerGrammar extends Grammar
         return $connection->usingNativeSchemaOperations()
             ? sprintf(
                 "sp_rename '%s', %s, 'COLUMN'",
-                $this->wrap($blueprint->getTable() . '.' . $command->from),
+                $this->escapeQuotes($this->wrap($blueprint->getTable() . '.' . $command->from)),
                 $this->wrap($command->to)
             )
             : parent::compileRenameColumn($blueprint, $command, $connection);
@@ -462,15 +462,19 @@ class SqlServerGrammar extends Grammar
     public function compileDropDefaultConstraint(Blueprint $blueprint, Fluent $command)
     {
         $columns = $command->name === 'change'
-            ? "'" . collect($blueprint->getChangedColumns())->pluck('name')->implode("','") . "'"
-            : "'" . implode("','", $command->columns) . "'";
+            ? collect($blueprint->getChangedColumns())->pluck('name')->all()
+            : $command->columns;
+        $columns = "'" . \implode("','", \array_map($this->escapeQuotes(...), $columns)) . "'";
 
-        $tableName = $this->getTablePrefix() . $blueprint->getTable();
+        $tableName = $this->escapeQuotes(
+            '[dbo].[' . \str_replace(']', ']]', $this->getTablePrefix() . $blueprint->getTable()) . ']'
+        );
 
         $sql = "DECLARE @sql NVARCHAR(MAX) = '';";
-        $sql .= "SELECT @sql += 'ALTER TABLE [dbo].[{$tableName}] DROP CONSTRAINT ' + OBJECT_NAME([default_object_id]) + ';' ";
+        $sql .= "SELECT @sql += 'ALTER TABLE {$tableName} DROP CONSTRAINT ' + OBJECT_NAME([default_object_id]) + ';' ";
         $sql .= 'FROM sys.columns ';
-        $sql .= "WHERE [object_id] = OBJECT_ID('[dbo].[{$tableName}]') AND [name] in ({$columns}) AND [default_object_id] <> 0;";
+        $sql .= "WHERE [object_id] = OBJECT_ID('{$tableName}') AND [name] in ({$columns}) "
+            . 'AND [default_object_id] <> 0;';
         $sql .= 'EXEC(@sql)';
 
         return $sql;
@@ -569,7 +573,7 @@ class SqlServerGrammar extends Grammar
     {
         return sprintf(
             "sp_rename N'%s', %s, N'INDEX'",
-            $this->wrap($blueprint->getTable() . '.' . $command->from),
+            $this->escapeQuotes($this->wrap($blueprint->getTable() . '.' . $command->from)),
             $this->wrap($command->to)
         );
     }
@@ -799,8 +803,8 @@ class SqlServerGrammar extends Grammar
     protected function typeEnum(Fluent $column)
     {
         return sprintf(
-            'nvarchar(255) check ("%s" in (%s))',
-            $column->name,
+            'nvarchar(255) check (%s in (%s))',
+            $this->wrapValue($column->name),
             $this->quoteString($column->allowed)
         );
     }
@@ -1078,7 +1082,7 @@ class SqlServerGrammar extends Grammar
     protected function modifyCollate(Blueprint $blueprint, Fluent $column)
     {
         if (!is_null($column->collation)) {
-            return ' collate ' . $column->collation;
+            return ' collate ' . $this->ensurePlainName($column->collation);
         }
     }
 
@@ -1154,11 +1158,18 @@ class SqlServerGrammar extends Grammar
      */
     public function wrapTable($table)
     {
-        if ($table instanceof Blueprint && $table->temporary) {
-            $this->setTablePrefix('#');
+        if (!$table instanceof Blueprint || !$table->temporary) {
+            return parent::wrapTable($table);
         }
 
-        return parent::wrapTable($table);
+        $prefix = $this->tablePrefix;
+        $this->setTablePrefix('#');
+
+        try {
+            return parent::wrapTable($table);
+        } finally {
+            $this->setTablePrefix($prefix);
+        }
     }
 
     /**
@@ -1173,6 +1184,11 @@ class SqlServerGrammar extends Grammar
             return implode(', ', array_map([$this, __FUNCTION__], $value));
         }
 
-        return "N'$value'";
+        return "N'" . $this->escapeQuotes((string)$value) . "'";
+    }
+
+    private function escapeQuotes(string $value): string
+    {
+        return \str_replace("'", "''", $value);
     }
 }

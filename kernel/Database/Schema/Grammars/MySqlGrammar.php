@@ -2,6 +2,8 @@
 
 namespace MacropaySolutions\Kernel\Database\Schema\Grammars;
 
+use BackedEnum;
+use MacropaySolutions\Kernel\Contracts\Database\Query\Expression as ExpressionContract;
 use MacropaySolutions\Kernel\Database\Connection;
 use MacropaySolutions\Kernel\Database\Query\Expression;
 use MacropaySolutions\Kernel\Database\Schema\Blueprint;
@@ -313,18 +315,18 @@ class MySqlGrammar extends Grammar
         // blueprint itself or on the root configuration for the connection that the
         // table is being created on. We will add these to the create table query.
         if (isset($blueprint->charset)) {
-            $sql .= ' default character set ' . $blueprint->charset;
+            $sql .= ' default character set ' . $this->ensurePlainName($blueprint->charset);
         } elseif (!is_null($charset = $connection->getConfig('charset'))) {
-            $sql .= ' default character set ' . $charset;
+            $sql .= ' default character set ' . $this->ensurePlainName($charset);
         }
 
         // Next we will add the collation to the create table statement if one has been
         // added to either this create table blueprint or the configuration for this
         // connection that the query is targeting. We'll add it to this SQL query.
         if (isset($blueprint->collation)) {
-            $sql .= " collate '{$blueprint->collation}'";
+            $sql .= ' collate ' . $this->quoteString($blueprint->collation);
         } elseif (!is_null($collation = $connection->getConfig('collation'))) {
-            $sql .= " collate '{$collation}'";
+            $sql .= ' collate ' . $this->quoteString($collation);
         }
 
         return $sql;
@@ -719,7 +721,7 @@ class MySqlGrammar extends Grammar
         return sprintf(
             'alter table %s comment = %s',
             $this->wrapTable($blueprint),
-            "'" . str_replace("'", "''", $command->comment) . "'"
+            $this->quoteString($command->comment)
         );
     }
 
@@ -1257,7 +1259,7 @@ class MySqlGrammar extends Grammar
     protected function modifyCharset(Blueprint $blueprint, Fluent $column)
     {
         if (!is_null($column->charset)) {
-            return ' character set ' . $column->charset;
+            return ' character set ' . $this->ensurePlainName($column->charset);
         }
     }
 
@@ -1271,7 +1273,7 @@ class MySqlGrammar extends Grammar
     protected function modifyCollate(Blueprint $blueprint, Fluent $column)
     {
         if (!is_null($column->collation)) {
-            return " collate '{$column->collation}'";
+            return ' collate ' . $this->quoteString($column->collation);
         }
     }
 
@@ -1392,7 +1394,7 @@ class MySqlGrammar extends Grammar
     protected function modifyComment(Blueprint $blueprint, Fluent $column)
     {
         if (!is_null($column->comment)) {
-            return " comment '" . addslashes($column->comment) . "'";
+            return ' comment ' . $this->quoteString($column->comment);
         }
     }
 
@@ -1408,6 +1410,24 @@ class MySqlGrammar extends Grammar
         if (is_int($column->srid) && $column->srid > 0) {
             return ' srid ' . $column->srid;
         }
+    }
+
+    public function quoteString($value)
+    {
+        if (\is_array($value)) {
+            return \implode(', ', \array_map([$this, __FUNCTION__], $value));
+        }
+
+        return "'" . \str_replace(['\\', "'"], ['\\\\', "''"], (string)$value) . "'";
+    }
+
+    protected function getDefaultValue($value)
+    {
+        if ($value instanceof ExpressionContract || \is_bool($value)) {
+            return parent::getDefaultValue($value);
+        }
+
+        return $this->quoteString($value instanceof BackedEnum ? $value->value : $value);
     }
 
     /**

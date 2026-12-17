@@ -2,6 +2,11 @@
 
 namespace MacropaySolutions\Kernel\Tests\Feature\Queue;
 
+use MacropaySolutions\Kernel\Contracts\Encryption\Encrypter;
+use MacropaySolutions\Kernel\Contracts\Events\Dispatcher as EventsDispatcher;
+use MacropaySolutions\Kernel\Database\ConnectionResolver;
+use MacropaySolutions\Kernel\Database\Obvious\Model;
+use MacropaySolutions\Kernel\Database\SQLiteConnection;
 use MacropaySolutions\Kernel\Queue\Jobs\SyncJob;
 use MacropaySolutions\Kernel\Queue\UniqueCallQueuedCallable;
 use MacropaySolutions\Kernel\Tests\Fixtures\Jobs\ChargeUniqueJob;
@@ -10,11 +15,13 @@ use MacropaySolutions\Kernel\Tests\Fixtures\Jobs\FifoTarget;
 use MacropaySolutions\Kernel\Tests\Fixtures\Jobs\InvoiceUniqueJob;
 use MacropaySolutions\Kernel\Tests\Fixtures\Jobs\LocksStoreUniqueJob;
 use MacropaySolutions\Kernel\Tests\Fixtures\Jobs\MissingModelUniqueJob;
+use MacropaySolutions\Kernel\Tests\Fixtures\Jobs\MissingModelUniqueJobUser;
 use MacropaySolutions\Kernel\Tests\Fixtures\Jobs\PlainJob;
 use MacropaySolutions\Kernel\Tests\Fixtures\Jobs\PropertyBeatsViaUniqueJob;
 use MacropaySolutions\Kernel\Tests\Fixtures\Jobs\UntilProcessingRedispatchingJob;
 use MacropaySolutions\Kernel\Tests\Fixtures\Jobs\ViaUniqueJob;
 use MacropaySolutions\Kernel\Tests\TestCase;
+use PDO;
 
 /**
  * Unique jobs are dispatched through the real PendingDispatch, bus dispatcher and array cache locks,
@@ -142,16 +149,32 @@ class UniqueJobTest extends TestCase
 
     public function test_worker_releases_the_lock_from_the_payload_when_a_model_is_missing(): void
     {
-        MissingModelUniqueJob::new()->dispatch();
+        $connection = new SQLiteConnection(new PDO('sqlite::memory:'), config: ['name' => 'sqlite']);
+        $resolver = new ConnectionResolver(['sqlite' => $connection]);
+        $resolver->setDefaultConnection('sqlite');
+        Model::setConnectionResolver($resolver);
+        Model::setEventDispatcher($this->container->make(EventsDispatcher::class));
+        $this->container->instance('encrypter', $this->container->make(Encrypter::class));
+        $connection->statement('create table users (id integer primary key)');
+        $connection->table('users')->insert(['id' => 1]);
 
-        $job = $this->work($this->queue->payloads[0]);
+        try {
+            $user = MissingModelUniqueJobUser::query()->find(1);
+            MissingModelUniqueJob::new(['user' => $user])->dispatch();
+            $connection->table('users')->delete();
 
-        $this->assertTrue($job->isDeleted());
-        $this->assertFalse($job->hasFailed());
+            $job = $this->work($this->queue->payloads[0]);
 
-        MissingModelUniqueJob::new()->dispatch();
+            $this->assertTrue($job->isDeleted());
+            $this->assertFalse($job->hasFailed());
 
-        $this->assertCount(2, $this->queue->payloads);
+            MissingModelUniqueJob::new(['user' => $user])->dispatch();
+
+            $this->assertCount(2, $this->queue->payloads);
+        } finally {
+            Model::unsetEventDispatcher();
+            Model::unsetConnectionResolver();
+        }
     }
 
     private function work(array $payload): SyncJob

@@ -3,8 +3,13 @@
 namespace MacropaySolutions\Kernel\Bus;
 
 use Closure;
+use MacropaySolutions\Kernel\Cache\Repository as CacheRepository;
 use MacropaySolutions\Kernel\Contracts\Queue\StorableCallable;
+use MacropaySolutions\Kernel\Queue\CallQueuedCallable;
+use MacropaySolutions\Kernel\Queue\UniqueCallQueuedCallable;
+use MacropaySolutions\Kernel\Queue\UniqueUntilProcessingCallQueuedCallable;
 use MacropaySolutions\Kernel\Support\Arr;
+use MacropaySolutions\Kernel\Support\Carbon;
 
 /**
  * DO NOT ADD PROPERTY HOOKS IN THIS CLASS TO ALLOW OBJECT RECONSTRUCTION AFTER DESERIALIZATION!
@@ -277,7 +282,84 @@ trait Queueable
             );
         }
 
-        return \json_encode($job->storableCallable, \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR);
+        return \json_encode(self::chainedJobData($job), \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR);
+    }
+
+    protected static function chainedJobData(CallQueuedCallable $job): array
+    {
+        $data = \array_filter(
+            \array_diff_key(
+                (static fn(object $job): array => \get_object_vars($job))->bindTo(null, null)($job),
+                \array_flip(['job', 'chained', 'chainConnection', 'chainQueue', 'chainCatchCallbacks'])
+            ),
+            static fn(mixed $value): bool => null !== $value
+        );
+        $data['class'] = $job::class;
+
+        if (isset($data['delay'])) {
+            $data['delay'] = match (true) {
+                $data['delay'] instanceof \DateTimeInterface => 'datetime:' . $data['delay']->format('c'),
+                $data['delay'] instanceof \DateInterval =>
+                    'dateinterval:' . $data['delay']->format('P%yY%mM%dDT%hH%iM%sS'),
+                default => $data['delay'],
+            };
+        }
+
+        if ($job instanceof UniqueCallQueuedCallable || $job instanceof UniqueUntilProcessingCallQueuedCallable) {
+            $cache = $job->uniqueVia();
+            $data['unique'] = [
+                'id' => $job->uniqueId(),
+                'for' => $job->uniqueFor(),
+                'store' => $cache instanceof CacheRepository ? $cache->getName() : null,
+            ];
+        }
+
+        return $data;
+    }
+
+    protected static function restoreChainedJob(mixed $raw): CallQueuedCallable
+    {
+        $data = \is_string($raw) ? \json_decode($raw, true, flags: \JSON_THROW_ON_ERROR) : $raw;
+
+        if (!\is_array($data)) {
+            throw new \RuntimeException(
+                'Unable to execute chained job. Expected a decoded Storable Array Callable, but received ' .
+                    'an invalid data type. Ensure you are not chaining legacy objects or closures.'
+            );
+        }
+
+        if (!isset($data['storableCallable'])) {
+            return CallQueuedCallable::create($data);
+        }
+
+        $class = \is_string($data['class'] ?? null) && \is_a($data['class'], CallQueuedCallable::class, true)
+            ? $data['class']
+            : CallQueuedCallable::class;
+        $job = $class::create($data['storableCallable']);
+
+        if (\is_array($data['unique'] ?? null) && \method_exists($job, 'setUniqueId')) {
+            $job->setUniqueId(isset($data['unique']['id']) ? (string)$data['unique']['id'] : null)
+                ->setUniqueFor(isset($data['unique']['for']) ? (int)$data['unique']['for'] : null)
+                ->setUniqueCacheStore(isset($data['unique']['store']) ? (string)$data['unique']['store'] : null);
+        }
+
+        $public = (static fn(object $job): array => \get_object_vars($job))->bindTo(null, null)($job);
+
+        foreach (\array_diff_key($data, \array_flip(['storableCallable', 'class', 'unique'])) as $key => $value) {
+            if (!\array_key_exists($key, $public)) {
+                continue;
+            }
+
+            $job->{$key} = match (true) {
+                'delay' === $key && \is_string($value) && \str_starts_with($value, 'datetime:') =>
+                    Carbon::parse(\substr($value, 9)),
+                'delay' === $key && \is_string($value) && \str_starts_with($value, 'dateinterval:') =>
+                    new \DateInterval(\substr($value, 13)),
+                default => $value,
+            };
+        }
+
+        return $job;
     }
 
     /**
@@ -288,16 +370,7 @@ trait Queueable
     public function dispatchNextJobInChain()
     {
         if ([] !== $this->chained) {
-            $nextItem = \json_decode(\array_shift($this->chained), true, flags: JSON_THROW_ON_ERROR);
-
-            if (!\is_array($nextItem)) {
-                throw new \RuntimeException(
-                    'Unable to execute chained job. Expected a decoded Storable Array Callable, but received ' .
-                        'an invalid data type. Ensure you are not chaining legacy objects or closures.'
-                );
-            }
-
-            $nextItem = \MacropaySolutions\Kernel\Queue\CallQueuedCallable::create($nextItem);
+            $nextItem = self::restoreChainedJob(\array_shift($this->chained));
 
             \dispatch(\tap($nextItem, function ($next) {
                 $next->chained = $this->chained;

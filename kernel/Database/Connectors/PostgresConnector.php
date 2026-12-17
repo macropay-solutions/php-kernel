@@ -27,7 +27,7 @@ class PostgresConnector extends Connector implements ConnectorInterface
      * @param array $config
      * @return \PDO
      */
-    public function connect(array $config)
+    public function connect(#[\SensitiveParameter] array $config)
     {
         // First we'll create the basic DSN and connection instance connecting to the
         // using the configuration option specified by the developer. We will also
@@ -126,7 +126,7 @@ class PostgresConnector extends Connector implements ConnectorInterface
         // need to establish the PDO connections and return them back for use.
         extract($config, EXTR_SKIP);
 
-        $host = isset($host) ? "host={$host};" : '';
+        $host = isset($host) ? 'host=' . $this->pgsqlDsnValue('host', $host) . ';' : '';
 
         // Sometimes - users may need to connect to a database that has a different
         // name than the database used for "information_schema" queries. This is
@@ -134,24 +134,24 @@ class PostgresConnector extends Connector implements ConnectorInterface
         $database = $connect_via_database ?? $database;
         $port = $connect_via_port ?? $port ?? null;
 
-        $dsn = "pgsql:{$host}dbname='{$database}'";
+        $dsn = "pgsql:{$host}dbname='" . $this->pgsqlQuotedDsnValue('database', $database) . "'";
 
         // If a port was specified, we will add it to this Postgres DSN connections
         // format. Once we have done that we are ready to return this connection
         // string back out for usage, as this has been fully constructed here.
         if (!is_null($port)) {
-            $dsn .= ";port={$port}";
+            $dsn .= ';port=' . $this->pgsqlDsnValue('port', $port);
         }
 
         if (isset($charset)) {
-            $dsn .= ";client_encoding='{$charset}'";
+            $dsn .= ";client_encoding='" . $this->pgsqlQuotedDsnValue('charset', $charset) . "'";
         }
 
         // Postgres allows an application_name to be set by the user and this name is
         // used to when monitoring the application with pg_stat_activity. So we'll
         // determine if the option has been specified and run a statement if so.
         if (isset($application_name)) {
-            $dsn .= ";application_name='" . str_replace("'", "\'", $application_name) . "'";
+            $dsn .= ";application_name='" . $this->pgsqlQuotedDsnValue('application_name', $application_name) . "'";
         }
 
         return $this->addSslOptions($dsn, $config);
@@ -168,11 +168,21 @@ class PostgresConnector extends Connector implements ConnectorInterface
     {
         foreach (['sslmode', 'sslcert', 'sslkey', 'sslrootcert'] as $option) {
             if (isset($config[$option])) {
-                $dsn .= ";{$option}={$config[$option]}";
+                $dsn .= ";{$option}=" . $this->pgsqlDsnValue($option, $config[$option]);
             }
         }
 
         return $dsn;
+    }
+
+    protected function pgsqlDsnValue(string $key, mixed $value): string
+    {
+        return (string)\preg_replace('/([\\\\\'\s])/', '\\\\$1', $this->dsnValue($key, $value));
+    }
+
+    protected function pgsqlQuotedDsnValue(string $key, mixed $value): string
+    {
+        return \str_replace(['\\', "'"], ['\\\\', "\\'"], $this->dsnValue($key, $value));
     }
 
     /**

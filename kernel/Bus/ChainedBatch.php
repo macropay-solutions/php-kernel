@@ -5,7 +5,6 @@ namespace MacropaySolutions\Kernel\Bus;
 use MacropaySolutions\Kernel\Container\Container;
 use MacropaySolutions\Kernel\Contracts\Bus\Dispatcher;
 use MacropaySolutions\Kernel\Contracts\Queue\ShouldQueue;
-use MacropaySolutions\Kernel\Queue\CallQueuedCallable;
 use MacropaySolutions\Kernel\Queue\InteractsWithQueue;
 use MacropaySolutions\Kernel\Support\Collection;
 
@@ -152,11 +151,7 @@ class ChainedBatch implements ShouldQueue
         ?array $chainCatchCallbacks
     ): void {
         if (!$batch->cancelled()) {
-            $next = \is_string($rawNext) ? \json_decode($rawNext, true, flags: JSON_THROW_ON_ERROR) : $rawNext;
-
-            if (\is_array($next)) {
-                $next = CallQueuedCallable::create($next);
-            }
+            $next = self::restoreChainedJob($rawNext);
 
             $next->chained = $chained;
             $next->onConnection($next->connection ?: $chainConnection);

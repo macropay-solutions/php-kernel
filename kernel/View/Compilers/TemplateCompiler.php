@@ -337,14 +337,21 @@ class TemplateCompiler extends Compiler implements CompilerInterface
             {
                 return $this->template;
             }
+
+            public function forgetTemplateView(): void
+            {
+                unset(static::$templateViewCache[static::class . '::' . $this->template]);
+            }
         };
 
         $view = Container::getInstance()
             ->make(ViewFactory::class)
             ->make($component->resolveView(), $data);
 
-        return tap($view->render(), function () use ($view, $deleteCachedView) {
+        return tap($view->render(), function () use ($view, $deleteCachedView, $component) {
             if ($deleteCachedView) {
+                $component->forgetTemplateView();
+
                 // the compiled file too, not only the template written for the string
                 $engine = $view->getEngine();
 

@@ -14,6 +14,6 @@ trait CompilesClasses
     {
         $expression = is_null($expression) ? '([])' : $expression;
 
-        return "class=\"<?php echo \MacropaySolutions\Kernel\Support\Arr::toCssClasses{$expression}; ?>\"";
+        return "class=\"<?php echo \\e(\MacropaySolutions\Kernel\Support\Arr::toCssClasses{$expression}); ?>\"";
     }
 }

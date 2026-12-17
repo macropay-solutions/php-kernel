@@ -15,4 +15,11 @@ class SerializesModelsHelper
     {
         return $this->getSerializedPropertyValue($value);
     }
+
+    public function hashForUniqueId(string $data): string
+    {
+        $key = $this->getModelIdentifierKeys()[0] ?? null;
+
+        return null === $key ? \hash('sha256', $data) : \hash_hmac('sha256', 'unique-id|' . $data, $key);
+    }
 }

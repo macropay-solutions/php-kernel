@@ -52,6 +52,8 @@ class ScheduleWorkCommand extends Command
             $command .= ' >> ' . ProcessUtils::escapeArgument($this->option('run-output-file')) . ' 2>&1';
         }
 
+        $cwd = \base_path();
+
         while (true) {
             usleep(100 * 1000);
 
@@ -59,7 +61,7 @@ class ScheduleWorkCommand extends Command
                 Carbon::now()->second === 0 &&
                 !Carbon::now()->startOfMinute()->equalTo($lastExecutionStartedAt)
             ) {
-                $executions[] = $execution = Process::fromShellCommandline($command);
+                $executions[] = $execution = Process::fromShellCommandline($command, $cwd);
 
                 $execution->start();
 

@@ -6,6 +6,7 @@ use Closure;
 use MacropaySolutions\Kernel\Bus\Events\BatchDispatched;
 use MacropaySolutions\Kernel\Contracts\Container\Container;
 use MacropaySolutions\Kernel\Contracts\Events\Dispatcher as EventDispatcher;
+use MacropaySolutions\Kernel\Queue\CallQueuedCallable;
 use MacropaySolutions\Kernel\Queue\Queue;
 use MacropaySolutions\Kernel\Support\Arr;
 use MacropaySolutions\Kernel\Support\Collection;
@@ -402,9 +403,15 @@ class PendingBatch
     {
         $batch = $repository->store($this);
 
-        collect($this->beforeCallbacks())->each(function ($handler) use ($batch) {
+        collect($this->beforeCallbacks())->each(static function ($handler) use ($batch) {
             try {
-                return $handler($batch);
+                return \is_array($handler)
+                    ? CallQueuedCallable::invoke(
+                        [$handler[0], $handler[1]],
+                        ['batch' => $batch, Batch::class => $batch],
+                        $handler[2] ?? []
+                    )
+                    : $handler($batch);
             } catch (Throwable $e) {
                 if (function_exists('report')) {
                     report($e);

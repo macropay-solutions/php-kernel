@@ -25,44 +25,31 @@ class ProcessUtils
         // @see https://bugs.php.net/bug.php?id=43784
         // @see https://bugs.php.net/bug.php?id=49446
         if ('\\' === DIRECTORY_SEPARATOR) {
-            if ($argument === '') {
-                return '""';
-            }
-
-            $escapedArgument = '';
-            $quote = false;
-
-            foreach (\preg_split('/(")/', $argument, -1, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE) as $part) {
-                if ($part === '"') {
-                    $escapedArgument .= '\\"';
-
-                    continue;
-                }
-
-                if (self::isSurroundedBy($part, '%')) {
-                    // Avoid environment variable expansion
-                    $escapedArgument .= '^%"' . \substr($part, 1, -1) . '"^%';
-
-                    continue;
-                }
-
-                // escape trailing backslash
-                if (\str_ends_with($part, '\\')) {
-                    $part .= '\\';
-                }
-
-                $quote = true;
-                $escapedArgument .= $part;
-            }
-
-            if ($quote) {
-                $escapedArgument = '"' . $escapedArgument . '"';
-            }
-
-            return $escapedArgument;
+            return static::escapeWindowsArgument($argument);
         }
 
         return "'" . \str_replace("'", "'\\''", $argument) . "'";
+    }
+
+    protected static function escapeWindowsArgument(string $argument): string
+    {
+        if ('' === $argument) {
+            return '""';
+        }
+
+        if (false !== \strpbrk($argument, "\r\n")) {
+            throw new InvalidArgumentException('Line breaks are not allowed in shell arguments on Windows.');
+        }
+
+        if (1 !== \preg_match('/[()%!^"<>&|\s]/', $argument)) {
+            return $argument;
+        }
+
+        // escape trailing backslash
+        $argument = \preg_replace('/(\\\\+)(?=["^%!]|$)/', '$1$1', $argument);
+
+        // Avoid environment variable expansion
+        return '"' . \str_replace(['"', '^', '%', '!'], ['""', '"^^"', '"^%"', '"^!"'], $argument) . '"';
     }
 
     /**

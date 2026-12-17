@@ -350,6 +350,36 @@ class DynamoDbStore implements LockProvider, Store
         }
     }
 
+    public function refreshIfOwned(string $key, string $owner, int $seconds): bool
+    {
+        try {
+            $this->dynamo->updateItem([
+                'TableName' => $this->table,
+                'Key' => [$this->keyAttribute => ['S' => $this->prefix . $key]],
+                'ConditionExpression' => 'attribute_exists(#key) AND #value = :owner AND #expires_at > :now',
+                'UpdateExpression' => 'SET #expires_at = :expires_at',
+                'ExpressionAttributeNames' => [
+                    '#key' => $this->keyAttribute,
+                    '#value' => $this->valueAttribute,
+                    '#expires_at' => $this->expirationAttribute,
+                ],
+                'ExpressionAttributeValues' => [
+                    ':owner' => [$this->type($owner) => $this->serialize($owner)],
+                    ':now' => ['N' => (string)$this->currentTime()],
+                    ':expires_at' => ['N' => (string)$this->toTimestamp($seconds)],
+                ],
+            ]);
+
+            return true;
+        } catch (DynamoDbException $e) {
+            if (\str_contains($e->getMessage(), 'ConditionalCheckFailed')) {
+                return false;
+            }
+
+            throw $e;
+        }
+    }
+
     public function refreshTTL(string $key, int $seconds = 1): bool
     {
         try {

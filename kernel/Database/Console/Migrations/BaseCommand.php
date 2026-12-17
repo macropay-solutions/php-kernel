@@ -5,6 +5,7 @@ namespace MacropaySolutions\Kernel\Database\Console\Migrations;
 use MacropaySolutions\Kernel\Cache\DatabaseStore;
 use MacropaySolutions\Kernel\Console\Command;
 use MacropaySolutions\Kernel\Contracts\Cache\Lock;
+use MacropaySolutions\Kernel\Contracts\Cache\LockProvider;
 
 class BaseCommand extends Command
 {
@@ -52,7 +53,7 @@ class BaseCommand extends Command
     {
         $store = $this->app->make('cache')->store()->getStore();
 
-        if ($store instanceof DatabaseStore) {
+        if ($store instanceof DatabaseStore || !$store instanceof LockProvider) {
             return null;
         }
 

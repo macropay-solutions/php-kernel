@@ -127,7 +127,8 @@ class SQLiteGrammar extends Grammar
     {
         $value = $this->parameter($where['value']);
 
-        return "strftime('{$type}', {$this->wrap($where['column'])}) {$where['operator']} cast({$value} as text)";
+        return "strftime('{$type}', {$this->wrap($where['column'])}) {$this->escapeOperator($where['operator'])} " .
+            "cast({$value} as text)";
     }
 
     /**
@@ -172,7 +173,7 @@ class SQLiteGrammar extends Grammar
     {
         [$field, $path] = $this->wrapJsonFieldAndPath($column);
 
-        return 'json_array_length(' . $field . $path . ') ' . $operator . ' ' . $value;
+        return 'json_array_length(' . $field . $path . ') ' . $this->escapeOperator($operator) . ' ' . $value;
     }
 
     /**
@@ -191,6 +192,15 @@ class SQLiteGrammar extends Grammar
         ) . ' is ' . $value . ')';
     }
 
+    protected function whereJsonContains(Builder $query, $where)
+    {
+        if (\is_array($where['value'])) {
+            return $this->whereJsonContainsEach($query, $where);
+        }
+
+        return parent::whereJsonContains($query, $where);
+    }
+
     /**
      * Prepare the binding for a "JSON contains" statement.
      *
@@ -199,7 +209,7 @@ class SQLiteGrammar extends Grammar
      */
     public function prepareBindingForJsonContains($binding)
     {
-        return $binding;
+        return \is_array($binding) ? Arr::flatten($binding) : $binding;
     }
 
     /**
@@ -270,7 +280,7 @@ class SQLiteGrammar extends Grammar
         return collect($values)->reject(function ($value, $key) {
             return $this->isJsonSelector($key);
         })->merge($jsonGroups)->map(function ($value, $key) use ($jsonGroups) {
-            $column = last(explode('.', $key));
+            $column = isset($jsonGroups[$key]) ? $key : $this->stripTableFromUpdateKey($key);
 
             $value = isset($jsonGroups[$key]) ? $this->compileJsonPatch($column, $value) : $this->parameter($value);
 
@@ -313,9 +323,23 @@ class SQLiteGrammar extends Grammar
         $groups = [];
 
         foreach ($values as $key => $value) {
-            if ($this->isJsonSelector($key)) {
-                Arr::set($groups, str_replace('->', '.', Str::after($key, '.')), $value);
+            if (!$this->isJsonSelector($key)) {
+                continue;
             }
+
+            $target = &$groups;
+
+            foreach (\explode('->', $this->stripTableFromUpdateKey($key)) as $segment) {
+                if (!isset($target[$segment]) || !\is_array($target[$segment])) {
+                    $target[$segment] = [];
+                }
+
+                $target = &$target[$segment];
+            }
+
+            $target = $value;
+
+            unset($target);
         }
 
         return $groups;

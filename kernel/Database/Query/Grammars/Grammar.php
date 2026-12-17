@@ -283,7 +283,7 @@ class Grammar extends BaseGrammar
     {
         $value = $this->parameter($where['value']);
 
-        $operator = str_replace('?', '??', $where['operator']);
+        $operator = $this->escapeOperator($where['operator']);
 
         return $this->wrap($where['column']) . ' ' . $operator . ' ' . $value;
     }
@@ -500,7 +500,8 @@ class Grammar extends BaseGrammar
     {
         $value = $this->parameter($where['value']);
 
-        return $type . '(' . $this->wrap($where['column']) . ') ' . $where['operator'] . ' ' . $value;
+        return $type . '(' . $this->wrap($where['column']) . ') ' . $this->escapeOperator($where['operator'])
+            . ' ' . $value;
     }
 
     /**
@@ -512,7 +513,8 @@ class Grammar extends BaseGrammar
      */
     protected function whereColumn(Builder $query, $where)
     {
-        return $this->wrap($where['first']) . ' ' . $where['operator'] . ' ' . $this->wrap($where['second']);
+        return $this->wrap($where['first']) . ' ' . $this->escapeOperator($where['operator']) . ' '
+            . $this->wrap($where['second']);
     }
 
     /**
@@ -543,7 +545,7 @@ class Grammar extends BaseGrammar
     {
         $select = $this->compileSelect($where['query']);
 
-        return $this->wrap($where['column']) . ' ' . $where['operator'] . " ($select)";
+        return $this->wrap($where['column']) . ' ' . $this->escapeOperator($where['operator']) . " ($select)";
     }
 
     /**
@@ -583,7 +585,7 @@ class Grammar extends BaseGrammar
 
         $values = $this->parameterize($where['values']);
 
-        return '(' . $columns . ') ' . $where['operator'] . ' (' . $values . ')';
+        return '(' . $columns . ') ' . $this->escapeOperator($where['operator']) . ' (' . $values . ')';
     }
 
     /**
@@ -601,7 +603,7 @@ class Grammar extends BaseGrammar
             $this->parameter($where['value'])
         );
 
-        return $column . ' ' . $where['operator'] . ' ' . $value;
+        return $column . ' ' . $this->escapeOperator($where['operator']) . ' ' . $value;
     }
 
     /**
@@ -619,6 +621,22 @@ class Grammar extends BaseGrammar
             $where['column'],
             $this->parameter($where['value'])
         );
+    }
+
+    protected function whereJsonContainsEach(Builder $query, $where): string
+    {
+        $not = $where['not'] ? 'not ' : '';
+
+        $values = Arr::flatten($where['value']);
+
+        if ([] === $values) {
+            return $not . '(1 = 1)';
+        }
+
+        return $not . '(' . \implode(' and ', \array_map(
+            fn($value): string => $this->compileJsonContains($where['column'], $this->parameter($value)),
+            $values
+        )) . ')';
     }
 
     /**
@@ -739,6 +757,20 @@ class Grammar extends BaseGrammar
         return $where['column']->getValue($this);
     }
 
+    protected function escapeOperator($operator): string
+    {
+        return \str_replace('?', '??', (string)$operator);
+    }
+
+    protected function stripTableFromUpdateKey($key): string
+    {
+        $parts = \explode('->', (string)$key, 2);
+
+        $column = \last(\explode('.', $parts[0]));
+
+        return isset($parts[1]) ? $column . '->' . $parts[1] : $column;
+    }
+
     /**
      * Compile the "group by" portions of the query.
      *
@@ -801,7 +833,7 @@ class Grammar extends BaseGrammar
 
         $parameter = $this->parameter($having['value']);
 
-        return $column . ' ' . $having['operator'] . ' ' . $parameter;
+        return $column . ' ' . $this->escapeOperator($having['operator']) . ' ' . $parameter;
     }
 
     /**
@@ -861,7 +893,7 @@ class Grammar extends BaseGrammar
 
         $parameter = $this->parameter($having['value']);
 
-        return '(' . $column . ' ' . $having['operator'] . ' ' . $parameter . ') != 0';
+        return '(' . $column . ' ' . $this->escapeOperator($having['operator']) . ' ' . $parameter . ') != 0';
     }
 
     /**

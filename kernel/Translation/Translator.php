@@ -118,7 +118,15 @@ class Translator extends NamespacedItemResolver implements TranslatorContract, M
     {
         $locale = $locale ?: $this->locale;
 
-        $line = $this->get($key, [], $locale, $fallback);
+        $handleMissingTranslationKeys = $this->handleMissingTranslationKeys;
+
+        $this->handleMissingTranslationKeys = false;
+
+        try {
+            $line = $this->get($key, [], $locale, $fallback);
+        } finally {
+            $this->handleMissingTranslationKeys = $handleMissingTranslationKeys;
+        }
 
         // For JSON translations, the loaded files will contain the correct line.
         // Otherwise, we must assume we are handling typical translation file

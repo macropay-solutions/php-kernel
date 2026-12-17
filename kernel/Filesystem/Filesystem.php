@@ -225,6 +225,8 @@ class Filesystem implements Macroable
         // Fix permissions of tempPath because `tempnam()` creates it with permissions set to 0600...
         if (!is_null($mode)) {
             chmod($tempPath, $mode);
+        } elseif (\is_file($path) && false !== ($permissions = \fileperms($path))) {
+            \chmod($tempPath, $permissions & 07777);
         } else {
             chmod($tempPath, 0777 - umask());
         }

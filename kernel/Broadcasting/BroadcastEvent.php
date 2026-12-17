@@ -167,7 +167,7 @@ class BroadcastEvent implements ShouldQueue, StorableCallable
         if (
             \method_exists($event, 'broadcastWith') &&
             \is_array($payload = $event->broadcastWith()) &&
-            !\array_is_list($payload)
+            ([] === $payload || !\array_is_list($payload))
         ) {
             return \array_merge($payload, ['socket' => data_get($event, 'socket')]);
         }

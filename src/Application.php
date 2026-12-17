@@ -434,7 +434,7 @@ class Application extends Container implements ApplicationContract
         static::setBootstrapCacheFiles($this->bootstrapPath('cache'));
 
         if (!$this->configurationIsCached()) {
-            (new LoadEnvironmentVariables($basePath))->bootstrap();
+            (new LoadEnvironmentVariables($this->basePath))->bootstrap();
         }
 
         static::$isDevEnv = \class_exists(\MacropaySolutions\KernelDev\ServiceProvider::class);

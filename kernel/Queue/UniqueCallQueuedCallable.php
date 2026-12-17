@@ -18,7 +18,7 @@ class UniqueCallQueuedCallable extends CallQueuedCallable implements ShouldBeUni
     public function uniqueId(): string
     {
         return $this->uniqueId ??= $this->storableCallable[0] . '@' . $this->storableCallable[1] . ':' .
-            \hash('sha256', \json_encode($this->storableCallable[2] ?? []));
+            (new SerializesModelsHelper())->hashForUniqueId((string)\json_encode($this->storableCallable[2] ?? []));
     }
 
     /**

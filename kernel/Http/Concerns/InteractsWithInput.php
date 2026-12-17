@@ -57,7 +57,7 @@ trait InteractsWithInput
     {
         $header = (string)\filter_var($this->header('Authorization', ''));
 
-        $position = strrpos($header, 'Bearer ');
+        $position = \strripos($header, 'Bearer ');
 
         if ($position !== false) {
             $header = substr($header, $position + 7);
@@ -418,11 +418,15 @@ trait InteractsWithInput
             return null;
         }
 
-        if (is_null($format)) {
-            return \appDate()->parse($this->input($key), $tz);
+        if (!\is_scalar($value = $this->input($key))) {
+            return null;
         }
 
-        return \appDate()->createFromFormat($format, $this->input($key), $tz);
+        if (null === $format) {
+            return \appDate()->parse($value, $tz);
+        }
+
+        return \appDate()->createFromFormat($format, $value, $tz);
     }
 
     /**
@@ -438,13 +442,14 @@ trait InteractsWithInput
     {
         if (
             $this->isNotFilled($key) ||
-            !enum_exists($enumClass) ||
-            !method_exists($enumClass, 'tryFrom')
+            !\enum_exists($enumClass) ||
+            !\method_exists($enumClass, 'tryFrom') ||
+            !\is_scalar($value = $this->input($key))
         ) {
             return null;
         }
 
-        return $enumClass::tryFrom($this->input($key));
+        return $enumClass::tryFrom($value);
     }
 
     /**

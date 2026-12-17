@@ -2,9 +2,12 @@
 
 namespace MacropaySolutions\Kernel\Broadcasting;
 
+use MacropaySolutions\Kernel\Cache\Repository as CacheRepository;
 use MacropaySolutions\Kernel\Container\Container;
 use MacropaySolutions\Kernel\Contracts\Cache\Repository;
 use MacropaySolutions\Kernel\Contracts\Queue\ShouldBeUnique;
+use MacropaySolutions\Kernel\Queue\CallQueuedCallable;
+use MacropaySolutions\Kernel\Queue\UniqueCallQueuedCallable;
 
 class UniqueBroadcastEvent extends BroadcastEvent implements ShouldBeUnique
 {
@@ -57,5 +60,21 @@ class UniqueBroadcastEvent extends BroadcastEvent implements ShouldBeUnique
         return method_exists($this->event, 'uniqueVia')
             ? $this->event->uniqueVia()
             : Container::getInstance()->make(Repository::class);
+    }
+
+    public function toStorableCallable(): CallQueuedCallable
+    {
+        $callable = parent::toStorableCallable();
+        $unique = UniqueCallQueuedCallable::create($callable->storableCallable);
+
+        foreach (\get_object_vars($callable) as $key => $value) {
+            $unique->{$key} = $value;
+        }
+
+        $cache = \method_exists($this->event, 'uniqueVia') ? $this->event->uniqueVia() : null;
+
+        return $unique->setUniqueId((string)$this->uniqueId)
+            ->setUniqueFor(null === $this->uniqueFor ? null : (int)$this->uniqueFor)
+            ->setUniqueCacheStore($cache instanceof CacheRepository ? $cache->getName() : null);
     }
 }

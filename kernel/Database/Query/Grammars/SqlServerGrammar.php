@@ -168,7 +168,8 @@ class SqlServerGrammar extends Grammar
     {
         $value = $this->parameter($where['value']);
 
-        return 'cast(' . $this->wrap($where['column']) . ' as date) ' . $where['operator'] . ' ' . $value;
+        return 'cast(' . $this->wrap($where['column']) . ' as date) ' . $this->escapeOperator($where['operator'])
+            . ' ' . $value;
     }
 
     /**
@@ -182,7 +183,8 @@ class SqlServerGrammar extends Grammar
     {
         $value = $this->parameter($where['value']);
 
-        return 'cast(' . $this->wrap($where['column']) . ' as time) ' . $where['operator'] . ' ' . $value;
+        return 'cast(' . $this->wrap($where['column']) . ' as time) ' . $this->escapeOperator($where['operator'])
+            . ' ' . $value;
     }
 
     /**
@@ -199,6 +201,15 @@ class SqlServerGrammar extends Grammar
         return $value . ' in (select [value] from openjson(' . $field . $path . '))';
     }
 
+    protected function whereJsonContains(Builder $query, $where)
+    {
+        if (\is_array($where['value'])) {
+            return $this->whereJsonContainsEach($query, $where);
+        }
+
+        return parent::whereJsonContains($query, $where);
+    }
+
     /**
      * Prepare the binding for a "JSON contains" statement.
      *
@@ -207,7 +218,14 @@ class SqlServerGrammar extends Grammar
      */
     public function prepareBindingForJsonContains($binding)
     {
-        return is_bool($binding) ? json_encode($binding) : $binding;
+        if (\is_array($binding)) {
+            return \array_map(
+                static fn($value) => \is_bool($value) ? \json_encode($value) : $value,
+                Arr::flatten($binding)
+            );
+        }
+
+        return \is_bool($binding) ? \json_encode($binding) : $binding;
     }
 
     /**
@@ -247,7 +265,8 @@ class SqlServerGrammar extends Grammar
     {
         [$field, $path] = $this->wrapJsonFieldAndPath($column);
 
-        return '(select count(*) from openjson(' . $field . $path . ')) ' . $operator . ' ' . $value;
+        return '(select count(*) from openjson(' . $field . $path . ')) ' . $this->escapeOperator($operator)
+            . ' ' . $value;
     }
 
     /**
@@ -288,7 +307,7 @@ class SqlServerGrammar extends Grammar
 
         $parameter = $this->parameter($having['value']);
 
-        return '(' . $column . ' ' . $having['operator'] . ' ' . $parameter . ') != 0';
+        return '(' . $column . ' ' . $this->escapeOperator($having['operator']) . ' ' . $parameter . ') != 0';
     }
 
     /**
@@ -603,7 +622,11 @@ class SqlServerGrammar extends Grammar
      */
     protected function wrapTableValuedFunction($table)
     {
-        if (preg_match('/^(.+?)(\(.*?\))]$/', $table, $matches) === 1) {
+        $argument = "\\s*(?:-?[0-9]+(?:\\.[0-9]+)?|@\\w+|'[^']*'|[\\w.]+)\\s*";
+
+        $pattern = '/^(.+?)(\((?:' . $argument . '(?:,' . $argument . ')*)?\))]$/';
+
+        if (1 === \preg_match($pattern, $table, $matches)) {
             $table = $matches[1] . ']' . $matches[2];
         }
 

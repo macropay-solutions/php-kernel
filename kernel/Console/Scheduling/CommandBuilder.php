@@ -61,7 +61,7 @@ class CommandBuilder
 
         return $this->ensureCorrectUser(
             $event,
-            '(' . $event->command . $redirect . $output . ' 2>&1 ; ' . $finished . ' "$?") > '
+            '(' . $event->command . $redirect . $output . ' 2>&1 ; ' . $finished . ' "$?") >> '
             . $output . ' 2>&1 &'
         );
     }

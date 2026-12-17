@@ -86,12 +86,12 @@ class SqliteSchemaState extends SchemaState
     {
         with(
             $process = $this->makeProcess(
-                $this->baseCommand() . ' ".dump \'' . $this->migrationTable . '\'"'
+                $this->baseCommand() . ' "${:FRAMEWORK_LOAD_DUMP}"'
             )
         )->mustRun(
             null,
             array_merge($this->baseVariables($this->connection->getConfig()), [
-                //
+                'FRAMEWORK_LOAD_DUMP' => ".dump '" . $this->migrationTable . "'",
             ])
         );
 

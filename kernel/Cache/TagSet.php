@@ -3,6 +3,7 @@
 namespace MacropaySolutions\Kernel\Cache;
 
 use MacropaySolutions\Kernel\Contracts\Cache\Store;
+use MacropaySolutions\Kernel\Redis\Connections\PhpRedisConnection;
 
 class TagSet
 {
@@ -46,6 +47,11 @@ class TagSet
      */
     protected function tagVersion(string $name): string
     {
+        return $this->withoutSerializationOrCompression(fn(): string => $this->readTagVersion($name));
+    }
+
+    protected function readTagVersion(string $name): string
+    {
         $versionKey = 'tag-version:' . $name;
         $version = $this->store->get($versionKey);
 
@@ -79,7 +85,7 @@ class TagSet
 
             // 2. Atomically increment the sequence counter bound to this specific version
             $counterKey = $this->tagKey($name, $version);
-            $increment = $this->store->increment($counterKey);
+            $increment = $this->withoutSerializationOrCompression(fn() => $this->nextSequence($counterKey));
 
             // EMERGENCY VALVE: Tier 2 (Sequence) Overflow Protection
             if ($increment !== false && $increment >= PHP_INT_MAX - 10000) {
@@ -87,13 +93,6 @@ class TagSet
                 // We still use this current high increment for THIS specific write to ensure it completes safely,
                 // but the NEXT request to hit this tag will naturally re-initialize at v1-1.
                 $this->store->forget('tag-version:' . $name);
-            }
-
-            // Fallback initialization if the sequence counter doesn't exist yet
-            if ($increment === false) {
-                $increment = $this->store->add($counterKey, 1, $this->ttlCap + 5) ?
-                    1 :
-                    $this->store->increment($counterKey);
             }
 
             // 3. Build the unique pointer key string matching your design requirements
@@ -123,22 +122,51 @@ class TagSet
      */
     public function resetTag($name)
     {
+        return $this->withoutSerializationOrCompression(fn(): string => $this->bumpTagVersion($name));
+    }
+
+    protected function bumpTagVersion(string $name): string
+    {
         $versionKey = 'tag-version:' . $name;
 
         // Atomically bump the version tracker. Old keys are instantly orphaned/invalidated.
         // Absolutely zero deletions are performed here, making this an ultra-fast O(1) operation.
         $newVersion = $this->store->increment($versionKey);
 
-        if ($newVersion === false) {
-            // Initialize if missing
-            if ($this->store->add($versionKey, '1', $this->ttlCap * 2)) {
-                return '1';
-            }
-
-            return $this->resetTag($name);
+        if (false !== $newVersion) {
+            return (string)$newVersion;
         }
 
-        return (string)$newVersion;
+        // Initialize if missing
+        if ($this->store->add($versionKey, '1', $this->ttlCap * 2)) {
+            return '1';
+        }
+
+        $newVersion = (string)(((int)$this->store->get($versionKey)) + 1);
+        $this->store->put($versionKey, $newVersion, $this->ttlCap * 2);
+
+        return $newVersion;
+    }
+
+    protected function nextSequence(string $counterKey): int|false
+    {
+        $increment = $this->store->increment($counterKey);
+
+        if (false !== $increment) {
+            return $increment;
+        }
+
+        // Fallback initialization if the sequence counter doesn't exist yet
+        return $this->store->add($counterKey, 1, $this->ttlCap + 5) ? 1 : $this->store->increment($counterKey);
+    }
+
+    protected function withoutSerializationOrCompression(callable $callback): mixed
+    {
+        $connection = $this->store instanceof RedisStore ? $this->store->connection() : null;
+
+        return $connection instanceof PhpRedisConnection
+            ? $connection->withoutSerializationOrCompression($callback)
+            : $callback();
     }
 
     /**
@@ -179,7 +207,10 @@ class TagSet
      */
     protected function tagIds()
     {
-        return \array_map(fn(string $name): string => $name . ':' . $this->tagVersion($name), $this->names);
+        return \array_map(
+            fn(string $name): string => \addcslashes($name, '\\:|') . ':' . $this->tagVersion($name),
+            $this->names
+        );
     }
 
     /**

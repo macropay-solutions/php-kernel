@@ -312,7 +312,10 @@ class FilesystemManager implements FactoryContract
             tap(
                 is_string($config['disk']) ? $this->getConfig($config['disk']) : $config['disk'],
                 function (&$parent) use ($config) {
-                    $parent['prefix'] = $config['prefix'];
+                    $parentPrefix = (string)($parent['prefix'] ?? '');
+                    $parent['prefix'] = '' === $parentPrefix
+                        ? $config['prefix']
+                        : \rtrim($parentPrefix, '/') . '/' . \ltrim($config['prefix'], '/');
 
                     if (isset($config['visibility'])) {
                         $parent['visibility'] = $config['visibility'];
@@ -331,7 +334,7 @@ class FilesystemManager implements FactoryContract
      */
     protected function createFlysystem(FlysystemAdapter $adapter, array $config)
     {
-        if (($config['read-only'] ?? false) === true) {
+        if ($this->isReadOnly($config)) {
             $adapter = new ReadOnlyFilesystemAdapter($adapter);
         }
 
@@ -351,6 +354,11 @@ class FilesystemManager implements FactoryContract
             'url',
             'visibility',
         ]));
+    }
+
+    protected function isReadOnly(array $config): bool
+    {
+        return \filter_var($config['read-only'] ?? false, FILTER_VALIDATE_BOOLEAN);
     }
 
     /**

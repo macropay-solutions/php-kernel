@@ -55,10 +55,15 @@ class BoundMethod
                 if (\class_exists($cacheClass)) {
                     static::$precompiledAutoWiringClassMethodParametersMap[$class] = $cacheClass::MAP ?? [];
 
-                    return static::$precompiledAutoWiringClassMethodParametersMap[$class][$method] ?? [];
+                    if (isset(static::$precompiledAutoWiringClassMethodParametersMap[$class][$method])) {
+                        return static::$precompiledAutoWiringClassMethodParametersMap[$class][$method];
+                    }
                 }
 
-                if (!\class_exists($class) || !\in_array($method, \get_class_methods($class) ?? [], true)) {
+                if (
+                    !\class_exists($class)
+                    || !\in_array(\strtolower($method), \array_map(\strtolower(...), \get_class_methods($class)), true)
+                ) {
                     return [];
                 }
 
@@ -302,7 +307,8 @@ class BoundMethod
             try {
                 if ($parameterMap['v'] ?? false) {
                     // is variadic
-                    $dependencies = \array_merge($dependencies, (array)$container->make($parameterMap['c']));
+                    $variadic = $container->make($parameterMap['c']);
+                    $dependencies = \array_merge($dependencies, \is_array($variadic) ? $variadic : [$variadic]);
 
                     return;
                 }
@@ -313,7 +319,7 @@ class BoundMethod
                     && !$container->has($parameterMap['c'])
                 ) {
                     // has default
-                    $dependencies[] = $parameterMap['d'];
+                    $dependencies[] = static::getParameterDefaultValue($parameterMap, $classFqn, $method, $name);
 
                     return;
                 }
@@ -327,7 +333,7 @@ class BoundMethod
 
         if (\array_key_exists('d', $parameterMap)) {
             // has default
-            $dependencies[] = $parameterMap['d'];
+            $dependencies[] = static::getParameterDefaultValue($parameterMap, $classFqn, $method, $name);
 
             return;
         }
@@ -380,7 +386,8 @@ class BoundMethod
 
             try {
                 if ($parameter->isVariadic()) {
-                    $dependencies = \array_merge($dependencies, (array)$container->make($className));
+                    $variadic = $container->make($className);
+                    $dependencies = \array_merge($dependencies, \is_array($variadic) ? $variadic : [$variadic]);
 
                     return;
                 }
@@ -450,6 +457,19 @@ class BoundMethod
         }
 
         return static::getAndCachePrecompiledAutoWiringClassMethodParametersMapForClassAndMethod($classFqn, $method);
+    }
+
+    public static function getParameterDefaultValue(
+        array $parameterMap,
+        string $classFqn,
+        string $method,
+        string $name
+    ): mixed {
+        if (!isset($parameterMap['r'])) {
+            return $parameterMap['d'] ?? null;
+        }
+
+        return (new \ReflectionParameter([$classFqn, $method], $name))->getDefaultValue();
     }
 
     public static function getHashedAutowireClass(string $class): string

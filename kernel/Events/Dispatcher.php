@@ -100,6 +100,16 @@ class Dispatcher implements DispatcherContract, Macroable
                 ) {
                     $this->listeners = \array_merge_recursive($this->listeners, $events);
 
+                    foreach ($events as $mapKey => $mapListeners) {
+                        if (\str_contains((string)$mapKey, '*')) {
+                            unset($this->listeners[$mapKey]);
+
+                            foreach ((array)$mapListeners as $mappedListener) {
+                                $this->setupWildcardListen($mapKey, $mappedListener);
+                            }
+                        }
+                    }
+
                     return;
                 }
 
@@ -448,7 +458,7 @@ class Dispatcher implements DispatcherContract, Macroable
             ? $listener
             : $this->parseClassCallable($listener);
 
-        if (\is_callable($callable)) {
+        if (\is_callable($callable) && !\is_subclass_of($class, ShouldQueue::class)) {
             return $callable;
         }
 
@@ -573,7 +583,8 @@ class Dispatcher implements DispatcherContract, Macroable
                 ...$data
             ) : ($listener->backoff ?? null);
             $job->maxExceptions = $listener->maxExceptions ?? null;
-            $job->retryUntil = method_exists($listener, 'retryUntil') ? $listener->retryUntil(...$data) : null;
+            $retryUntil = \method_exists($listener, 'retryUntil') ? $listener->retryUntil(...$data) : null;
+            $job->retryUntil = $retryUntil instanceof \DateTimeInterface ? $retryUntil->getTimestamp() : $retryUntil;
             $job->shouldBeEncrypted = $listener instanceof ShouldBeEncrypted;
             $job->timeout = $listener->timeout ?? null;
             $job->failOnTimeout = $listener->failOnTimeout ?? false;

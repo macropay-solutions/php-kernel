@@ -50,7 +50,7 @@ class AuthServiceProvider extends ServiceProvider implements DeferrableProvider
      */
     protected function registerUserResolver()
     {
-        $this->app->bind(AuthenticatableContract::class, [self::class, 'getAuthPassword']);
+        $this->app->bind(AuthenticatableContract::class, [self::class, 'getAuthenticatableContract']);
     }
 
     public static function getAuthenticatableContract($app)

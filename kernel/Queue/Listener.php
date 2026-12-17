@@ -153,7 +153,6 @@ class Listener
             "--name={$options->name}",
             "--queue={$queue}",
             "--backoff={$options->backoff}",
-            "--memory={$options->memory}",
             "--sleep={$options->sleep}",
             "--tries={$options->maxTries}",
         ], function ($value) {

@@ -185,9 +185,15 @@ trait GuardsAttributes
         }
 
         return $guarded == ['*'] ||
-            [] !== (preg_grep('/^' . preg_quote($key, '/') . '$/i', $guarded) ?: []) ||
-            $this->isGuardedUnderAnotherSpelling($key, $guarded) ||
+            $this->isKeyInGuarded($key, $guarded) ||
+            (\str_contains($key, '->') && $this->isKeyInGuarded(\strstr($key, '->', true), $guarded)) ||
             !$this->isGuardableColumn($key);
+    }
+
+    protected function isKeyInGuarded(string $key, array $guarded): bool
+    {
+        return [] !== (\preg_grep('/^' . \preg_quote($key, '/') . '$/i', $guarded) ?: []) ||
+            $this->isGuardedUnderAnotherSpelling($key, $guarded);
     }
 
     /**

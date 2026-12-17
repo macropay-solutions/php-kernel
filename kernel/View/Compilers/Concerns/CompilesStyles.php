@@ -14,6 +14,6 @@ trait CompilesStyles
     {
         $expression = is_null($expression) ? '([])' : $expression;
 
-        return "style=\"<?php echo \MacropaySolutions\Kernel\Support\Arr::toCssStyles{$expression} ?>\"";
+        return "style=\"<?php echo \\e(\MacropaySolutions\Kernel\Support\Arr::toCssStyles{$expression}) ?>\"";
     }
 }

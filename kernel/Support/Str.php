@@ -349,7 +349,7 @@ class Str implements Macroable
         $radius = $options['radius'] ?? 100;
         $omission = $options['omission'] ?? '...';
 
-        preg_match('/^(.*?)(' . preg_quote((string)$phrase, '/') . ')(.*)$/iu', (string)$text, $matches);
+        \preg_match('/^(.*?)(' . \preg_quote((string)$phrase, '/') . ')(.*)$/ius', (string)$text, $matches);
 
         if (empty($matches)) {
             return null;
@@ -382,9 +382,20 @@ class Str implements Macroable
      */
     public static function finish($value, $cap)
     {
-        $quoted = preg_quote($cap, '/');
+        $value = (string)$value;
+        $cap = (string)$cap;
+        $capLength = \strlen($cap);
+        $end = \strlen($value);
 
-        return preg_replace('/(?:' . $quoted . ')+$/u', '', $value) . $cap;
+        if (0 === $capLength) {
+            return $value;
+        }
+
+        while ($end >= $capLength && 0 === \substr_compare($value, $cap, $end - $capLength, $capLength)) {
+            $end -= $capLength;
+        }
+
+        return \substr($value, 0, $end) . $cap;
     }
 
     /**
@@ -1343,9 +1354,24 @@ class Str implements Macroable
      */
     public static function start($value, $prefix)
     {
-        $quoted = preg_quote($prefix, '/');
+        $value = (string)$value;
+        $prefix = (string)$prefix;
+        $prefixLength = \strlen($prefix);
+        $length = \strlen($value);
+        $start = 0;
 
-        return $prefix . preg_replace('/^(?:' . $quoted . ')+/u', '', $value);
+        if (0 === $prefixLength) {
+            return $value;
+        }
+
+        while (
+            $length - $start >= $prefixLength
+            && 0 === \substr_compare($value, $prefix, $start, $prefixLength)
+        ) {
+            $start += $prefixLength;
+        }
+
+        return $prefix . \substr($value, $start);
     }
 
     /**
@@ -1775,35 +1801,38 @@ class Str implements Macroable
             return \wordwrap($string, $characters, $break, $cutLongWords);
         }
 
-        // wordwrap() counts bytes: each multibyte character is wrapped as one placeholder byte
         $replaced = [];
-        $skeleton = \preg_replace_callback(
-            '/[\x80-\xFF][\x80-\xBF]*|\x1A/',
-            static function (array $match) use (&$replaced) {
-                $replaced[] = $match[0];
+        \preg_match_all('/[\x80-\xFF][\x80-\xBF]*|[\x1A\x1B]/', $break, $breakCharacters);
+        $breakCharacters = $breakCharacters[0];
+        $skeletonBreak = \preg_replace('/[\x80-\xFF][\x80-\xBF]*|[\x1A\x1B]/', "\x1B", $break);
+        $skeleton = \implode($skeletonBreak, \array_map(
+            static function (string $piece) use (&$replaced): string {
+                return \preg_replace_callback(
+                    '/[\x80-\xFF][\x80-\xBF]*|[\x1A\x1B]/',
+                    static function (array $match) use (&$replaced): string {
+                        $replaced[] = $match[0];
 
-                return "\x1A";
+                        return "\x1A";
+                    },
+                    $piece
+                );
             },
-            $string
-        );
-
-        $breakToken = "\0";
-
-        while (\str_contains($skeleton, $breakToken)) {
-            $breakToken .= "\0";
-        }
-
-        $index = 0;
-
-        // a closure, not fn(): the placeholder index must carry over from one segment to the next
-        return \implode($break, \array_map(
-            static function (string $segment) use (&$replaced, &$index): string {
-                return \preg_replace_callback('/\x1A/', static function () use (&$replaced, &$index) {
-                    return $replaced[$index++];
-                }, $segment);
-            },
-            \explode($breakToken, \wordwrap($skeleton, $characters, $breakToken, $cutLongWords))
+            \explode($break, (string)$string)
         ));
+        $index = 0;
+        $breakIndex = 0;
+
+        return \preg_replace_callback(
+            '/' . \preg_quote($skeletonBreak, '/') . '|[\x1A\x1B]/',
+            static function (array $match) use (&$replaced, &$index, &$breakIndex, $break, $breakCharacters): string {
+                return match ($match[0]) {
+                    "\x1A" => $replaced[$index++],
+                    "\x1B" => $breakCharacters[$breakIndex++ % \count($breakCharacters)],
+                    default => $break,
+                };
+            },
+            \wordwrap($skeleton, $characters, $skeletonBreak, $cutLongWords)
+        );
     }
 
     /**

@@ -7,6 +7,7 @@ use MacropaySolutions\Kernel\Contracts\Auth\CanResetPassword as CanResetPassword
 use MacropaySolutions\Kernel\Contracts\Auth\PasswordBroker as PasswordBrokerContract;
 use MacropaySolutions\Kernel\Contracts\Auth\UserProvider;
 use MacropaySolutions\Kernel\Support\Arr;
+use MacropaySolutions\Kernel\Support\Timebox;
 use UnexpectedValueException;
 
 class PasswordBroker implements PasswordBrokerContract
@@ -25,6 +26,10 @@ class PasswordBroker implements PasswordBrokerContract
      */
     protected $users;
 
+    protected ?Timebox $timebox = null;
+
+    protected int $timeboxDuration = 200000;
+
     /**
      * Create a new password broker instance.
      *
@@ -38,6 +43,20 @@ class PasswordBroker implements PasswordBrokerContract
         $this->tokens = $tokens;
     }
 
+    public function setTimebox(Timebox $timebox): static
+    {
+        $this->timebox = $timebox;
+
+        return $this;
+    }
+
+    public function setTimeboxDuration(int $microseconds): static
+    {
+        $this->timeboxDuration = $microseconds;
+
+        return $this;
+    }
+
     /**
      * Send a password reset link to a user.
      *
@@ -46,6 +65,14 @@ class PasswordBroker implements PasswordBrokerContract
      * @return string
      */
     public function sendResetLink(array $credentials, ?Closure $callback = null)
+    {
+        return ($this->timebox ??= new Timebox())->call(
+            fn(): mixed => $this->sendResetLinkUntimed($credentials, $callback),
+            $this->timeboxDuration
+        );
+    }
+
+    protected function sendResetLinkUntimed(array $credentials, ?Closure $callback): mixed
     {
         // First we will check to see if we found a user at the given credentials and
         // if we did not we will redirect back to this current URI with a piece of
@@ -83,6 +110,14 @@ class PasswordBroker implements PasswordBrokerContract
      */
     public function reset(array $credentials, Closure $callback)
     {
+        return ($this->timebox ??= new Timebox())->call(
+            fn(Timebox $timebox): mixed => $this->resetUntimed($credentials, $callback, $timebox),
+            $this->timeboxDuration
+        );
+    }
+
+    protected function resetUntimed(array $credentials, Closure $callback, Timebox $timebox): mixed
+    {
         $user = $this->validateReset($credentials);
 
         // If the responses from the validate method is not a user instance, we will
@@ -100,6 +135,8 @@ class PasswordBroker implements PasswordBrokerContract
         $callback($user, $password);
 
         $this->tokens->delete($user);
+
+        $timebox->returnEarly();
 
         return static::PASSWORD_RESET;
     }

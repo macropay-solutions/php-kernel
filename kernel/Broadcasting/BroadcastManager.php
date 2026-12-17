@@ -173,7 +173,7 @@ class BroadcastManager implements FactoryContract
         $broadcastEvent = new BroadcastEvent(clone $event);
 
         if ($event instanceof ShouldBeUnique) {
-            $broadcastEvent = new UniqueBroadcastEvent(clone $event);
+            $broadcastEvent = (new UniqueBroadcastEvent(clone $event))->toStorableCallable();
 
             if ($this->mustBeUniqueAndCannotAcquireLock($broadcastEvent)) {
                 return;

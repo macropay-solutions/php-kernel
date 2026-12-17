@@ -122,7 +122,7 @@ class PostgresGrammar extends Grammar
             $column = '(' . $column . ')';
         }
 
-        return $column . '::date ' . $where['operator'] . ' ' . $value;
+        return $column . '::date ' . $this->escapeOperator($where['operator']) . ' ' . $value;
     }
 
     /**
@@ -142,7 +142,7 @@ class PostgresGrammar extends Grammar
             $column = '(' . $column . ')';
         }
 
-        return $column . '::time ' . $where['operator'] . ' ' . $value;
+        return $column . '::time ' . $this->escapeOperator($where['operator']) . ' ' . $value;
     }
 
     /**
@@ -157,7 +157,8 @@ class PostgresGrammar extends Grammar
     {
         $value = $this->parameter($where['value']);
 
-        return 'extract(' . $type . ' from ' . $this->wrap($where['column']) . ') ' . $where['operator'] . ' ' . $value;
+        return 'extract(' . $type . ' from ' . $this->wrap($where['column']) . ') '
+            . $this->escapeOperator($where['operator']) . ' ' . $value;
     }
 
     /**
@@ -316,7 +317,7 @@ class PostgresGrammar extends Grammar
     {
         $column = str_replace('->>', '->', $this->wrap($column));
 
-        return 'jsonb_array_length((' . $column . ')::jsonb) ' . $operator . ' ' . $value;
+        return 'jsonb_array_length((' . $column . ')::jsonb) ' . $this->escapeOperator($operator) . ' ' . $value;
     }
 
     /**
@@ -346,7 +347,7 @@ class PostgresGrammar extends Grammar
 
         $parameter = $this->parameter($having['value']);
 
-        return '(' . $column . ' ' . $having['operator'] . ' ' . $parameter . ')::bool';
+        return '(' . $column . ' ' . $this->escapeOperator($having['operator']) . ' ' . $parameter . ')::bool';
     }
 
     /**
@@ -429,7 +430,7 @@ class PostgresGrammar extends Grammar
     protected function compileUpdateColumns(Builder $query, array $values)
     {
         return collect($values)->map(function ($value, $key) {
-            $column = last(explode('.', $key));
+            $column = $this->stripTableFromUpdateKey($key);
 
             if ($this->isJsonSelector($key)) {
                 return $this->compileJsonUpdateColumn($column, $value);

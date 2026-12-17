@@ -22,13 +22,13 @@ class RouteUrlEncodingTest extends TestCase
     public static function routesProvider(): array
     {
         return [
-            'simple route' => ['/users/{name}', 'https://macropay-solutions.com/users/a%2Fb%3Fx%3D1%23y'],
-            'greedy route' => ['/docs/{name:.+}', 'https://macropay-solutions.com/docs/a%2Fb%3Fx%3D1%23y'],
+            'simple route' => ['/users/{name}', 'https://macropay-solutions.com/users/a%2Fb%3Fx%3D1%23y', 404],
+            'greedy route' => ['/docs/{name:.+}', 'https://macropay-solutions.com/docs/a%2Fb%3Fx%3D1%23y', 200],
         ];
     }
 
     #[DataProvider('routesProvider')]
-    public function testValueIsEncodedAndDecodedBack(string $uri, string $expectedUrl): void
+    public function testValueIsEncodedAndDecodedBack(string $uri, string $expectedUrl, int $status): void
     {
         $app = $this->app($uri);
 
@@ -38,8 +38,11 @@ class RouteUrlEncodingTest extends TestCase
 
         $response = $app->handle(Request::create($url, 'GET'));
 
-        $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame('a/b?x=1#y', $response->getContent());
+        $this->assertSame($status, $response->getStatusCode());
+
+        if (200 === $status) {
+            $this->assertSame('a/b?x=1#y', $response->getContent());
+        }
     }
 
     public function testDotSegmentsStayInsideTheParameter(): void

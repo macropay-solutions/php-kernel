@@ -63,12 +63,12 @@ class MySqlSchemaState extends SchemaState
     {
         $process = $this->executeDumpProcess(
             $this->makeProcess(
-                $this->baseDumpCommand() . ' ' . $this->migrationTable .
+                $this->baseDumpCommand() . ' "${:FRAMEWORK_LOAD_MIGRATION_TABLE}"' .
                     ' --no-create-info --skip-extended-insert --skip-routines --compact --complete-insert'
             ),
             null,
             array_merge($this->baseVariables($this->connection->getConfig()), [
-                //
+                'FRAMEWORK_LOAD_MIGRATION_TABLE' => $this->migrationTable,
             ])
         );
 
@@ -171,26 +171,37 @@ class MySqlSchemaState extends SchemaState
      */
     protected function executeDumpProcess(Process $process, $output, array $variables)
     {
+        return $this->executeDumpProcessAtDepth($process, $output, $variables, 0);
+    }
+
+    protected function executeDumpProcessAtDepth(Process $process, $output, array $variables, int $depth): Process
+    {
+        if ($depth > 30) {
+            throw new Exception('Dump execution exceeded maximum depth of 30.');
+        }
+
         try {
             $process->setTimeout(null)->mustRun($output, $variables);
         } catch (Exception $e) {
             if (Str::contains($e->getMessage(), ['column-statistics', 'column_statistics'])) {
-                return $this->executeDumpProcess(
+                return $this->executeDumpProcessAtDepth(
                     Process::fromShellCommandLine(
                         str_replace(' --column-statistics=0', '', $process->getCommandLine())
                     ),
                     $output,
-                    $variables
+                    $variables,
+                    $depth + 1
                 );
             }
 
             if (str_contains($e->getMessage(), 'set-gtid-purged')) {
-                return $this->executeDumpProcess(
+                return $this->executeDumpProcessAtDepth(
                     Process::fromShellCommandLine(
                         str_replace(' --set-gtid-purged=OFF', '', $process->getCommandLine())
                     ),
                     $output,
-                    $variables
+                    $variables,
+                    $depth + 1
                 );
             }
 

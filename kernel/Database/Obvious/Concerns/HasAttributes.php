@@ -585,6 +585,15 @@ trait HasAttributes
         }
 
         if ($value instanceof \BackedEnum) {
+            if (!$value instanceof $enumClass) {
+                throw new \ValueError(\sprintf(
+                    'Value [%s::%s] is not of the expected enum type [%s].',
+                    $value::class,
+                    $value->name,
+                    $enumClass
+                ));
+            }
+
             $this->attributes[$key] = $value->value;
 
             return;

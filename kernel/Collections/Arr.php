@@ -714,9 +714,13 @@ class Arr implements Macroable
      */
     public static function random($array, $number = null, $preserveKeys = false)
     {
-        $requested = is_null($number) ? 1 : $number;
+        $requested = $number ?? 1;
 
-        $count = count($array);
+        if (null !== $number && $number < 0) {
+            throw new InvalidArgumentException('Number of requested items may not be less than zero.');
+        }
+
+        $count = \count($array);
 
         if ($requested > $count) {
             throw new InvalidArgumentException(

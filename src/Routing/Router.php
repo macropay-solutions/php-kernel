@@ -247,7 +247,10 @@ class Router
             }
 
             $this->namedRoutes[$action['as']] = (
-                isset($parts['host']) && isset($parts['scheme']) ? $parts['scheme'] . '://' . $parts['host'] : ''
+                isset($parts['host']) && isset($parts['scheme'])
+                    ? $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '')
+                    . \rtrim($parts['path'] ?? '', '/')
+                    : ''
             ) . $uri;
         }
 
@@ -302,8 +305,11 @@ class Router
              *      ],
              *  ]
              */
+            $isDynamic = false;
+
             foreach ($parsedRoute as $i => $segment) {
                 if (\is_array($segment)) {
+                    $isDynamic = true;
                     $regex = \end($segment);
 
                     if (
@@ -321,19 +327,28 @@ class Router
                             && (!\is_string($next) || !\str_starts_with($next, '/'))
                         )
                     ) {
-                        $this->complexRoutes[$method . $uri] = $routePayload;
+                        $this->complexRoutes[$method . $uri] = $this->withComplexRouteParameters(
+                            $routePayload,
+                            $parsedRoute
+                        );
 
                         continue 2;
                     }
                 }
             }
 
+            if (!$isDynamic) {
+                $action['p'] = [];
+                $staticUri = '/' . \trim(\implode('', $parsedRoute), '/');
+                $this->routes[$method . $staticUri] = ['method' => $method, 'uri' => $staticUri, 'action' => $action];
+
+                continue;
+            }
+
             $node = &$this->routesTree;
             $parameters = [];
-            $staticPath = [];
-            $isDynamic = false;
 
-            foreach ([$method, ...$parsedRoute] as $i => $segment) {
+            foreach ([$method, ...$parsedRoute] as $segment) {
                 if (\is_string($segment)) {
                     $key = \trim($segment, '/');
 
@@ -347,23 +362,20 @@ class Router
                         }
 
                         $node = &$node[$k];
-
-                        if (!$isDynamic && $i > 0) {
-                            $staticPath[] = $k;
-                        }
                     }
 
                     continue;
                 }
 
                 if (\is_array($segment)) {
-                    $isDynamic = true;
                     $key = '/';
                     $paramName = \reset($segment);
                     $regex = \next($segment);
 
                     // the whole value must match: "active|archived" matched "activeX" and "\d+" matched "5\n"
-                    $parameters[$paramName] = '[^/]+' === $regex ? self::GENERAL_REGEX : '~^(?:' . $regex . ')$~D';
+                    $parameters[$paramName] = '[^/]+' === $regex
+                        ? self::GENERAL_REGEX
+                        : '~^(?:' . \preg_replace('/(?<!\\\\)(?:\\\\\\\\)*\K~/', '\\~', $regex) . ')$~D';
 
                     if (!isset($node[$key])) {
                         $node[$key] = [];
@@ -379,16 +391,21 @@ class Router
 
             $action['p'] = $parameters;
             $node['='][] = $action;
+        }
+    }
 
-            if (!$isDynamic) {
-                $normalizedStaticUri = '/' . \implode('/', $staticPath);
-                $this->routes[$method . $normalizedStaticUri] = [
-                    'method' => $method,
-                    'uri'    => $normalizedStaticUri,
-                    'action' => $action
-                ];
+    protected function withComplexRouteParameters(array $routePayload, array $parsedRoute): array
+    {
+        foreach ($parsedRoute as $segment) {
+            if (\is_array($segment)) {
+                $regex = \next($segment);
+                $routePayload['action']['p'][\reset($segment)] = '[^/]+' === $regex
+                    ? self::GENERAL_REGEX
+                    : '~^(?:' . \preg_replace('/(?<!\\\\)(?:\\\\\\\\)*\K~/', '\\~', $regex) . ')$~D';
             }
         }
+
+        return $routePayload;
     }
 
     /**

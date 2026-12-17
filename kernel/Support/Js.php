@@ -4,6 +4,7 @@ namespace MacropaySolutions\Kernel\Support;
 
 use BackedEnum;
 use JsonSerializable;
+use UnitEnum;
 use MacropaySolutions\Kernel\Contracts\Support\Arrayable;
 use MacropaySolutions\Kernel\Contracts\Support\Htmlable;
 use MacropaySolutions\Kernel\Contracts\Support\Jsonable;
@@ -70,8 +71,8 @@ class Js implements Htmlable
             return $data->toHtml();
         }
 
-        if ($data instanceof BackedEnum) {
-            $data = $data->value;
+        if ($data instanceof UnitEnum) {
+            $data = $data instanceof BackedEnum ? $data->value : $data->name;
         }
 
         // an HtmlString was encoded as an empty object

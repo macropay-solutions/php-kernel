@@ -914,6 +914,10 @@ class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable, Macroa
      */
     public function nth($step, $offset = 0)
     {
+        if ($step < 1) {
+            throw new InvalidArgumentException('Step value must be at least 1.');
+        }
+
         return new static(function () use ($step, $offset) {
             $position = 0;
 
@@ -1239,6 +1243,10 @@ class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable, Macroa
      */
     public function split($numberOfGroups)
     {
+        if ($numberOfGroups < 1) {
+            throw new InvalidArgumentException('Number of groups must be at least 1.');
+        }
+
         return $this->passthru('split', func_get_args());
     }
 
@@ -1338,6 +1346,10 @@ class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable, Macroa
      */
     public function splitIn($numberOfGroups)
     {
+        if ($numberOfGroups < 1) {
+            throw new InvalidArgumentException('Number of groups must be at least 1.');
+        }
+
         return $this->chunk(ceil($this->count() / $numberOfGroups));
     }
 

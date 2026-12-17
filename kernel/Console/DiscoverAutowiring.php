@@ -193,8 +193,29 @@ class DiscoverAutowiring
             + ($reflectionParameter->isOptional() ? ['o' => true] : [])
             + ($reflectionParameter->hasType() ? ['t' => true] : [])
             + ($reflectionParameter->allowsNull() ? ['n' => true] : [])
-            + ($reflectionParameter->isDefaultValueAvailable() ? [
-                'd' => $reflectionParameter->getDefaultValue()
-            ] : []);
+            + ($reflectionParameter->isDefaultValueAvailable() ? (
+                static::containsObject($default = $reflectionParameter->getDefaultValue())
+                    ? ['d' => null, 'r' => true]
+                    : ['d' => $default]
+            ) : []);
+    }
+
+    protected static function containsObject(mixed $value): bool
+    {
+        if (\is_object($value)) {
+            return !$value instanceof \UnitEnum;
+        }
+
+        if (!\is_array($value)) {
+            return false;
+        }
+
+        foreach ($value as $item) {
+            if (static::containsObject($item)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -828,7 +828,11 @@ trait ValidatesAttributes
             return false;
         }
 
-        $candidates = \is_scalar($value) ? $index['groups'][$this->distinctLooseKey($value)] ?? [] : $index['all'];
+        $candidates = match (true) {
+            \is_scalar($value) => $index['groups'][$this->distinctLooseKey($value)] ?? [],
+            \is_array($value) => [],
+            default => $index['all'],
+        };
 
         foreach ($candidates + $index['objects'] as $key => $other) {
             if ((string)$key !== $attribute && $other == $value) {
@@ -871,6 +875,7 @@ trait ValidatesAttributes
         if ('loose' === $mode) {
             $index += ['all' => $values, 'objects' => [], 'truthy' => 0, 'falsy' => 0, 'nullish' => 0];
             $index += ['hasTrue' => false, 'hasFalse' => false, 'hasNull' => false];
+            $objectCounts = [];
 
             foreach ($values as $key => $value) {
                 $value ? $index['truthy']++ : $index['falsy']++;
@@ -885,7 +890,14 @@ trait ValidatesAttributes
                     continue;
                 }
 
-                if (!\is_bool($value) && null !== $value) {
+                if (\is_bool($value) || null === $value) {
+                    continue;
+                }
+
+                $strictKey = $this->distinctStrictKey($value);
+                $objectCounts[$strictKey] = ($objectCounts[$strictKey] ?? 0) + 1;
+
+                if (2 >= $objectCounts[$strictKey]) {
                     $index['objects'][$key] = $value;
                 }
             }
@@ -1585,26 +1597,43 @@ trait ValidatesAttributes
     {
         $this->requireParameterCount(1, $parameters, 'in_array');
 
-        $explicitPath = ValidationData::getLeadingExplicitAttributePath($parameters[0]);
-
-        $attributeData = ValidationData::extractDataFromPath($explicitPath, $this->data);
-
-        $otherValues = Arr::where(Arr::dot($attributeData), function ($value, $key) use ($parameters) {
-            return Str::is($parameters[0], $key);
-        });
+        $index = $this->getInArrayIndex((string)$parameters[0]);
 
         // compared as strings: a loose in_array() matched '1e1' to '10' and '0' to '0.0'
         if (!\is_scalar($value)) {
-            return \in_array($value, $otherValues, true);
+            return isset($index['strict'][$this->distinctStrictKey($value)]);
         }
 
-        foreach ($otherValues as $otherValue) {
-            if (\is_scalar($otherValue) && (string)$otherValue === (string)$value) {
-                return true;
+        return isset($index['strings'][(string)$value]);
+    }
+
+    protected function getInArrayIndex(string $other): array
+    {
+        if (\property_exists($this, 'inArrayIndexes') && isset($this->inArrayIndexes[$other])) {
+            return $this->inArrayIndexes[$other];
+        }
+
+        $explicitPath = ValidationData::getLeadingExplicitAttributePath($other);
+        $attributeData = ValidationData::extractDataFromPath($explicitPath, $this->data);
+        $index = ['strings' => [], 'strict' => []];
+
+        foreach (Arr::dot($attributeData) as $key => $otherValue) {
+            if (!Str::is($other, $key)) {
+                continue;
             }
+
+            if (\is_scalar($otherValue)) {
+                $index['strings'][(string)$otherValue] = true;
+            }
+
+            $index['strict'][$this->distinctStrictKey($otherValue)] = true;
         }
 
-        return false;
+        if (\property_exists($this, 'inArrayIndexes')) {
+            $this->inArrayIndexes[$other] = $index;
+        }
+
+        return $index;
     }
 
     /**

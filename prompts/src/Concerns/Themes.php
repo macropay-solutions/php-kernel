@@ -112,6 +112,17 @@ trait Themes
     {
         $renderer = $this->getRenderer();
 
-        return $renderer($this);
+        return static::stripControlSequences((string)$renderer($this));
+    }
+
+    public static function stripControlSequences(string $frame): string
+    {
+        return (string)\preg_replace_callback(
+            '/\e\[[0-9;:]*m|\e\][^\x07\e\n]*(?:\x07|\e\\\\)?|\e[PX^_][^\x07\e\n]*(?:\x07|\e\\\\)?'
+            . '|\e\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]?|\e[\x20-\x2f]*[\x30-\x7e]?|\r(?!\n)'
+            . '|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\xc2[\x80-\x9f]/',
+            static fn(array $match): string => 1 === \preg_match('/^\e\[[0-9;:]*m$/D', $match[0]) ? $match[0] : '',
+            $frame
+        );
     }
 }

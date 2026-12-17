@@ -243,11 +243,11 @@ trait EnumeratesValues
      */
     public function value($key, $default = null)
     {
-        if ($value = $this->firstWhere($key)) {
-            return data_get($value, $key, $default);
-        }
+        $placeholder = new \stdClass();
 
-        return value($default);
+        $value = $this->first(static fn($item) => $placeholder !== \data_get($item, $key, $placeholder));
+
+        return \data_get($value, $key, $default);
     }
 
     /**

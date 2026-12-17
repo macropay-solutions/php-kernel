@@ -14,7 +14,7 @@ class SQLiteConnector extends Connector implements ConnectorInterface
      *
      * @throws \MacropaySolutions\Kernel\Database\SQLiteDatabaseDoesNotExistException
      */
-    public function connect(array $config)
+    public function connect(#[\SensitiveParameter] array $config)
     {
         $options = $this->getOptions($config);
 

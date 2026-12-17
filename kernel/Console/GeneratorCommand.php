@@ -160,6 +160,12 @@ abstract class GeneratorCommand extends Command implements PromptsForMissingInpu
             return false;
         }
 
+        if ($this->containsParentDirectorySegment($this->getNameInput())) {
+            $this->error('The name "' . $this->getNameInput() . '" must not contain ".." path segments.');
+
+            return false;
+        }
+
         $name = $this->qualifyClass($this->getNameInput());
 
         $path = $this->getPath($name);
@@ -464,6 +470,11 @@ abstract class GeneratorCommand extends Command implements PromptsForMissingInpu
                 ->transform(fn($name) => strtolower($name))
                 ->all()
         );
+    }
+
+    protected function containsParentDirectorySegment(string $name): bool
+    {
+        return \in_array('..', \preg_split('#[\\\\/]+#', $name), true);
     }
 
     /**

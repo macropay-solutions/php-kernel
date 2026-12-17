@@ -16,18 +16,22 @@ class PostgresSchemaState extends SchemaState
     public function dump(Connection $connection, $path)
     {
         $commands = collect([
-            $this->baseDumpCommand() . ' --schema-only > ' . $path,
+            $this->baseDumpCommand() . ' --schema-only > "${:FRAMEWORK_LOAD_PATH}"',
         ]);
 
         if ($this->hasMigrationTable()) {
-            $commands->push($this->baseDumpCommand() . ' -t ' . $this->migrationTable . ' --data-only >> ' . $path);
+            $commands->push(
+                $this->baseDumpCommand() . ' -t "${:FRAMEWORK_LOAD_MIGRATION_TABLE}"'
+                    . ' --data-only >> "${:FRAMEWORK_LOAD_PATH}"'
+            );
         }
 
-        $commands->map(function ($command, $path) {
+        $commands->map(function ($command) use ($path) {
             $this->makeProcess($command)->mustRun(
                 $this->output,
                 array_merge($this->baseVariables($this->connection->getConfig()), [
                     'FRAMEWORK_LOAD_PATH' => $path,
+                    'FRAMEWORK_LOAD_MIGRATION_TABLE' => $this->migrationTable,
                 ])
             );
         });

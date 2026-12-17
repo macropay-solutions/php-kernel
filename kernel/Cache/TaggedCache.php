@@ -2,6 +2,7 @@
 
 namespace MacropaySolutions\Kernel\Cache;
 
+use MacropaySolutions\Kernel\Cache\Events\KeyWritten;
 use MacropaySolutions\Kernel\Contracts\Cache\Store;
 
 class TaggedCache extends Repository
@@ -49,18 +50,31 @@ class TaggedCache extends Repository
      */
     public function putMany(array $values, $seconds = null)
     {
-        if (parent::putMany($values, $this->getCappedSeconds($seconds))) {
-            // Versioned Pointer Insertion: Generate increments and pointers for every batch item
-            foreach (\array_keys($values) as $key) {
-                $this->tags->attachKey($this->itemKey($key));
-            }
+        $seconds = $this->getCappedSeconds($seconds);
 
-            $this->tags->touch();
-
-            return true;
+        if ($seconds <= 0) {
+            return $this->deleteMultiple(\array_keys($values));
         }
 
-        return false;
+        $itemValues = [];
+
+        foreach ($values as $key => $value) {
+            $itemValues[$this->itemKey($key)] = $value;
+        }
+
+        if (!$this->store->putMany($itemValues, $seconds)) {
+            return false;
+        }
+
+        // Versioned Pointer Insertion: Generate increments and pointers for every batch item
+        foreach ($values as $key => $value) {
+            $this->event(new KeyWritten($key, $value, $seconds));
+            $this->tags->attachKey($this->itemKey($key));
+        }
+
+        $this->tags->touch();
+
+        return true;
     }
 
     /**

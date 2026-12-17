@@ -122,7 +122,7 @@ class UniqueLock
             ? $job->uniqueId()
             : ($job->uniqueId ?? '');
 
-        return 'framework_unique_job:' . get_class($job) . $uniqueId;
+        return 'framework_unique_job:' . \get_class($job) . ':' . $uniqueId;
     }
 
     /**

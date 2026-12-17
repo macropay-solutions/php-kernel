@@ -3,6 +3,7 @@
 namespace MacropaySolutions\Kernel\Cache\Console;
 
 use MacropaySolutions\Kernel\Cache\CacheManager;
+use MacropaySolutions\Kernel\Cache\TaggedCache;
 use MacropaySolutions\Kernel\Console\Command;
 use MacropaySolutions\Kernel\Filesystem\Filesystem;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -69,7 +70,8 @@ class ClearCommand extends Command
             [$this->argument('store'), $this->tags()]
         );
 
-        $successful = $this->cache()->fwd()->flush();
+        $cache = $this->cache();
+        $successful = $cache instanceof TaggedCache ? $cache->flush() : $cache->fwd()->flush();
 
         $this->flushFacades();
 

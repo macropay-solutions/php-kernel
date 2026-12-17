@@ -1398,6 +1398,8 @@ class Builder implements BuilderContract, Macroable
             $values = $bounds;
         }
 
+        $this->ensureBetweenValues($values);
+
         $this->wheres[] = compact('type', 'column', 'values', 'boolean', 'not');
 
         $this->addBinding(array_slice($this->cleanBindings(Arr::flatten($values)), 0, 2), 'where');
@@ -1421,6 +1423,13 @@ class Builder implements BuilderContract, Macroable
         $this->wheres[] = compact('type', 'column', 'values', 'boolean', 'not');
 
         return $this;
+    }
+
+    protected function ensureBetweenValues(array $values): void
+    {
+        if (\count(Arr::flatten($values)) < 2) {
+            throw new InvalidArgumentException('Between requires a minimum and a maximum value.');
+        }
     }
 
     /**
@@ -2190,6 +2199,8 @@ class Builder implements BuilderContract, Macroable
 
         $columns = (array)$columns;
 
+        $value = $this->flattenValue($value);
+
         $this->wheres[] = compact('type', 'columns', 'value', 'options', 'boolean');
 
         $this->addBinding($value);
@@ -2531,6 +2542,8 @@ class Builder implements BuilderContract, Macroable
 
             $values = $bounds;
         }
+
+        $this->ensureBetweenValues($values);
 
         $this->havings[] = compact('type', 'column', 'values', 'boolean', 'not');
 

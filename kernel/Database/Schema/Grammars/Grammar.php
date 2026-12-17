@@ -302,6 +302,15 @@ abstract class Grammar extends BaseGrammar
         );
     }
 
+    public function quoteString($value)
+    {
+        if (\is_array($value)) {
+            return \implode(', ', \array_map([$this, __FUNCTION__], $value));
+        }
+
+        return "'" . \str_replace("'", "''", (string)$value) . "'";
+    }
+
     /**
      * Format a value so that it can be used in "default" clauses.
      *
@@ -321,6 +330,15 @@ abstract class Grammar extends BaseGrammar
         return is_bool($value)
             ? "'" . (int)$value . "'"
             : "'" . \str_replace("'", "''", $value) . "'";
+    }
+
+    protected function ensurePlainName(string $name): string
+    {
+        if (1 !== \preg_match('/^[A-Za-z0-9_]*$/', $name)) {
+            throw new \InvalidArgumentException('Invalid charset or collation name [' . $name . '].');
+        }
+
+        return $name;
     }
 
     /**

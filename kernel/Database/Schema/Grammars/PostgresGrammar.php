@@ -138,7 +138,7 @@ class PostgresGrammar extends Grammar
         return "select tablename, concat('\"', schemaname, '\".\"', tablename, '\"') as qualifiedname " .
             "from pg_catalog.pg_tables where schemaname in ('" . implode(
                 "','",
-                (array)$searchPath
+                \array_map(static fn($schema) => \str_replace("'", "''", (string)$schema), (array)$searchPath)
             ) . "')";
     }
 
@@ -155,7 +155,7 @@ class PostgresGrammar extends Grammar
         return "select viewname, concat('\"', schemaname, '\".\"', viewname, '\"') as qualifiedname from " .
             "pg_catalog.pg_views where schemaname in ('" . implode(
                 "','",
-                (array)$searchPath
+                \array_map(static fn($schema) => \str_replace("'", "''", (string)$schema), (array)$searchPath)
             ) . "')";
     }
 
@@ -760,10 +760,10 @@ class PostgresGrammar extends Grammar
      */
     public function escapeNames($names)
     {
-        return array_map(static function ($name) {
-            return '"' . collect(explode('.', $name))
-                    ->map(fn($segment) => trim($segment, '\'"'))
-                    ->implode('"."') . '"';
+        return \array_map(function ($name) {
+            return collect(\explode('.', $name))
+                ->map(fn($segment) => $this->wrapValue(\trim($segment, '\'"')))
+                ->implode('.');
         }, $names);
     }
 
@@ -960,8 +960,8 @@ class PostgresGrammar extends Grammar
     protected function typeEnum(Fluent $column)
     {
         return sprintf(
-            'varchar(255) check ("%s" in (%s))',
-            $column->name,
+            'varchar(255) check (%s in (%s))',
+            $this->wrapValue($column->name),
             $this->quoteString($column->allowed)
         );
     }

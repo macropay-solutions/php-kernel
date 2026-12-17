@@ -15,7 +15,11 @@ trait DetectsLostConnections
      */
     protected function causedByLostConnection(Throwable $e)
     {
-        $message = $e->getMessage();
+        $message = DetectableErrorMessage::of($e);
+
+        if (null === $message) {
+            return false;
+        }
 
         return Str::contains($message, [
             'server has gone away',

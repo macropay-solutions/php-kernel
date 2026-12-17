@@ -170,7 +170,7 @@ class MySqlGrammar extends Grammar
     {
         [$field, $path] = $this->wrapJsonFieldAndPath($column);
 
-        return 'json_length(' . $field . $path . ') ' . $operator . ' ' . $value;
+        return 'json_length(' . $field . $path . ') ' . $this->escapeOperator($operator) . ' ' . $value;
     }
 
     /**

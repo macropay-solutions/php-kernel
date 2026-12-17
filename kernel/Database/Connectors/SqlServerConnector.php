@@ -25,7 +25,7 @@ class SqlServerConnector extends Connector implements ConnectorInterface
      * @param array $config
      * @return \PDO
      */
-    public function connect(array $config)
+    public function connect(#[\SensitiveParameter] array $config)
     {
         $options = $this->getOptions($config);
 
@@ -202,7 +202,7 @@ class SqlServerConnector extends Connector implements ConnectorInterface
     protected function buildConnectString($driver, array $arguments)
     {
         return $driver . ':' . implode(';', array_map(function ($key) use ($arguments): string {
-            return sprintf('%s=%s', $key, $arguments[$key]);
+            return sprintf('%s=%s', $key, $this->dsnValue($key, $arguments[$key]));
         }, array_keys($arguments)));
     }
 

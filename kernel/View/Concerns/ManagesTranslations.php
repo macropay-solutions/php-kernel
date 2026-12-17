@@ -2,6 +2,8 @@
 
 namespace MacropaySolutions\Kernel\View\Concerns;
 
+use MacropaySolutions\Kernel\View\Compilers\TemplateCompiler;
+
 trait ManagesTranslations
 {
     /**
@@ -33,7 +35,7 @@ trait ManagesTranslations
     {
         return $this->container->make('translator')->get(
             trim(ob_get_clean()),
-            $this->translationReplacements
+            TemplateCompiler::escapeTranslationReplacements($this->translationReplacements)
         );
     }
 }

@@ -743,8 +743,8 @@ class SQLiteGrammar extends Grammar
     protected function typeEnum(Fluent $column)
     {
         return sprintf(
-            'varchar check ("%s" in (%s))',
-            $column->name,
+            'varchar check (%s in (%s))',
+            $this->wrapValue($column->name),
             $this->quoteString($column->allowed)
         );
     }

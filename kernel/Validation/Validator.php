@@ -128,6 +128,8 @@ class Validator implements ValidatorContract
      */
     protected array $distinctIndexes = [];
 
+    protected array $inArrayIndexes = [];
+
     /**
      * All the registered "after" callbacks.
      *
@@ -469,6 +471,7 @@ class Validator implements ValidatorContract
         $this->messages = new MessageBag();
 
         [$this->distinctValues, $this->distinctIndexes, $this->failedRules] = [[], [], []];
+        $this->inArrayIndexes = [];
 
         // We'll spin through each rule, validating the attributes attached to that
         // rule. Any error messages will be added to the containers with each of
@@ -610,7 +613,11 @@ class Validator implements ValidatorContract
      */
     public function validated()
     {
-        throw_if($this->invalid(), $this->exception, $this);
+        if (!isset($this->messages)) {
+            $this->passes();
+        }
+
+        throw_if($this->messages->isNotEmpty(), $this->exception, $this);
 
         $results = [];
 
@@ -647,17 +654,15 @@ class Validator implements ValidatorContract
     {
         $this->currentRule = $rule;
 
-        if ($rule instanceof Unique) {
-            if (!$this->executeQueryObjectValidation($attribute, $this->getValue($attribute), $rule)) {
-                $this->addFailure($attribute, 'unique', [$rule->getTable(), $rule->getColumn()]);
-            }
+        if ($rule instanceof Unique || $rule instanceof Exists) {
+            $name = $rule instanceof Unique ? 'Unique' : 'Exists';
+            $value = $this->getValue($attribute);
 
-            return;
-        }
-
-        if ($rule instanceof Exists) {
-            if (!$this->executeQueryObjectValidation($attribute, $this->getValue($attribute), $rule)) {
-                $this->addFailure($attribute, 'exists', [$rule->getTable(), $rule->getColumn()]);
+            if (
+                $this->isValidatable($name, $attribute, $value)
+                && !$this->executeQueryObjectValidation($attribute, $value, $rule)
+            ) {
+                $this->addFailure($attribute, \strtolower($name), [$rule->getTable(), $rule->getColumn()]);
             }
 
             return;
@@ -1814,11 +1819,32 @@ class Validator implements ValidatorContract
     {
         [$connection, $table, $idColumn] = $this->parseTable($rule->getTable());
 
-        $column = $rule->getColumn() === 'NULL' ? $attribute : $rule->getColumn();
+        $column = 'NULL' === $rule->getColumn() ? $this->guessColumnForQuery($attribute) : $rule->getColumn();
+        $query = \app('db')->connection($connection)->table($table);
+        $values = null;
 
-        $query = \app('db')->connection($connection)
-            ->table($table)
-            ->where($column, DatabasePresenceVerifier::prepareValue($value));
+        if (\is_array($value)) {
+            foreach ($value as $element) {
+                if (!\is_scalar($element)) {
+                    return false;
+                }
+            }
+
+            $values = \array_values(\array_unique(\array_map(
+                static fn(mixed $element): string => (string)DatabasePresenceVerifier::prepareValue($element),
+                $value
+            )));
+
+            if ([] === $values) {
+                return true;
+            }
+
+            $query->whereIn($column, $values);
+        }
+
+        if (null === $values) {
+            $query->where($column, DatabasePresenceVerifier::prepareValue($value));
+        }
 
         if ($rule instanceof Unique && $ignoreId = $rule->getIgnoreId()) {
             $query->where($idColumn ?? $rule->getIdColumn(), '!=', $ignoreId);
@@ -1836,6 +1862,10 @@ class Validator implements ValidatorContract
             $callback($query);
         }
 
-        return $rule instanceof Unique ? !$query->exists() : $query->exists();
+        if ($rule instanceof Unique) {
+            return !$query->exists();
+        }
+
+        return null === $values ? $query->exists() : $query->distinct()->count($column) >= \count($values);
     }
 }

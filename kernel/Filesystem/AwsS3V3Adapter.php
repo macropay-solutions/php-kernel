@@ -31,6 +31,8 @@ class AwsS3V3Adapter extends FilesystemAdapter
      */
     public function __construct(FilesystemOperator $driver, FlysystemAdapter $adapter, array $config, S3Client $client)
     {
+        $config['directory_separator'] ??= '/';
+
         parent::__construct($driver, $adapter, $config);
 
         $this->client = $client;
@@ -79,10 +81,10 @@ class AwsS3V3Adapter extends FilesystemAdapter
      */
     public function temporaryUrl($path, $expiration, array $options = [])
     {
-        $command = $this->client->getCommand('GetObject', array_merge([
+        $command = $this->client->getCommand('GetObject', \array_merge($options, [
             'Bucket' => $this->config['bucket'],
             'Key' => $this->prefixer->prefixPath($path),
-        ], $options));
+        ]));
 
         $uri = $this->client->createPresignedRequest(
             $command,
@@ -110,10 +112,10 @@ class AwsS3V3Adapter extends FilesystemAdapter
      */
     public function temporaryUploadUrl($path, $expiration, array $options = [])
     {
-        $command = $this->client->getCommand('PutObject', array_merge([
+        $command = $this->client->getCommand('PutObject', \array_merge($options, [
             'Bucket' => $this->config['bucket'],
             'Key' => $this->prefixer->prefixPath($path),
-        ], $options));
+        ]));
 
         $signedRequest = $this->client->createPresignedRequest(
             $command,

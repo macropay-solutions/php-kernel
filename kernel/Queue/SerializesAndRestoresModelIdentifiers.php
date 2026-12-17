@@ -231,6 +231,6 @@ trait SerializesAndRestoresModelIdentifiers
      */
     protected function getQueryForModelRestoration($model, $ids)
     {
-        return $model->newQueryForRestoration($ids);
+        return $model->newQueryForRestoration(!\is_array($ids) ? [$ids] : $ids);
     }
 }

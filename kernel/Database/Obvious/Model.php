@@ -2056,22 +2056,31 @@ abstract class Model implements
     public function __unserialize(array $data): void
     {
 
+        $declared = \array_diff_key(\get_object_vars($this), \array_flip(static::IGNORE_ON_SERIALIZE));
+
         foreach($data as $key => $val) {
             if ($key !== 'relations') {
-                $this->{$key} = $val;
+                if (\array_key_exists($key, $declared)) {
+                    $this->{$key} = $val;
+                }
 
                 continue;
             }
 
-            foreach ($val as $relationName => $relationMeta) {
+            foreach ((array)$val as $relationName => $relationMeta) {
                 if ($relationMeta === null) {
                     $this->setRelation($relationName, null);
 
                     continue;
                 }
 
+                if (!\is_array($relationMeta)) {
+                    throw new \UnexpectedValueException('Invalid serialized relation: ' . $relationName);
+                }
+
                 if ($relationMeta['type'] === 'collection') {
                     if ('' !== (string)$relationMeta['class']) {
+                        static::assertSerializedRelationClass($relationMeta['class']);
                         $models = \array_map(
                             function($serializedData) use ($relationMeta) {
                                 $model = new $relationMeta['class']();
@@ -2092,6 +2101,7 @@ abstract class Model implements
                 }
 
                 if ($relationMeta['type'] === 'model' && $relationMeta['class']) {
+                    static::assertSerializedRelationClass($relationMeta['class']);
                     $model = new $relationMeta['class']();
                     $model->__unserialize($relationMeta['data']);
 
@@ -2103,6 +2113,13 @@ abstract class Model implements
         $this->bootIfNotBooted();
 
         $this->initializeTraits();
+    }
+
+    protected static function assertSerializedRelationClass(mixed $class): void
+    {
+        if (!\is_string($class) || !\is_subclass_of($class, self::class)) {
+            throw new \UnexpectedValueException('Invalid serialized relation class.');
+        }
     }
 
     /**

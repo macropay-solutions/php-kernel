@@ -12,6 +12,7 @@ use MacropaySolutions\Kernel\Database\SQLiteConnection;
 use MacropaySolutions\Kernel\Database\SqlServerConnection;
 use MacropaySolutions\Kernel\Support\Arr;
 use MacropaySolutions\Kernel\Support\Composer;
+use MacropaySolutions\Kernel\Support\ProcessUtils;
 use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Symfony\Component\Process\Exception\RuntimeException;
 use Symfony\Component\Process\Process;
@@ -244,6 +245,7 @@ abstract class DatabaseInspectionCommand extends Command
     protected function installDependencies()
     {
         $command = collect($this->composer->findComposer())
+            ->map(static fn(string $part): string => ProcessUtils::escapeArgument($part))
             ->push('require doctrine/dbal:^3.5.1')
             ->implode(' ');
 

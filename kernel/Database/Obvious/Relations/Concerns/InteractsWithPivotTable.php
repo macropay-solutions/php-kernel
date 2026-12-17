@@ -110,7 +110,11 @@ trait InteractsWithPivotTable
         // all the entities that exist in the "current" array but are not in the
         // array of the new IDs given to the method which will complete the sync.
         if ($detaching) {
-            $detach = array_diff($current, array_keys($records));
+            $recordKeys = \array_flip(\array_map($this->comparablePivotKey(...), \array_keys($records)));
+            $detach = \array_values(\array_filter(
+                $current,
+                fn(mixed $id): bool => !isset($recordKeys[$this->comparablePivotKey($id)])
+            ));
 
             if (count($detach) > 0) {
                 $this->detach($detach);
@@ -188,12 +192,13 @@ trait InteractsWithPivotTable
     protected function attachNew(array $records, array $current, $touch = true)
     {
         $changes = ['attached' => [], 'updated' => []];
+        $current = \array_flip(\array_map($this->comparablePivotKey(...), $current));
 
         foreach ($records as $id => $attributes) {
             // If the ID is not in the list of existing pivot IDs, we will insert a new pivot
             // record, otherwise, we will just update this existing record on this joining
             // table, so that the developers will easily update these records pain free.
-            if (!in_array($id, $current)) {
+            if (!isset($current[$this->comparablePivotKey($id)])) {
                 $this->attach($id, $attributes, $touch);
 
                 $changes['attached'][] = $this->castKey($id);
@@ -683,6 +688,11 @@ trait InteractsWithPivotTable
     protected function parseId($value)
     {
         return $value instanceof Model ? $value->{$this->relatedKey} : $value;
+    }
+
+    private function comparablePivotKey(mixed $key): string
+    {
+        return (string)($this->relatedKey === $this->related->getKeyName() ? $this->castKey($key) : $key);
     }
 
     /**

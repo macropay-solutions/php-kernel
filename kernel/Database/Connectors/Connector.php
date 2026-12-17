@@ -3,6 +3,7 @@
 namespace MacropaySolutions\Kernel\Database\Connectors;
 
 use Exception;
+use InvalidArgumentException;
 use MacropaySolutions\Kernel\Database\DetectsLostConnections;
 use PDO;
 use Throwable;
@@ -34,7 +35,7 @@ class Connector
      *
      * @throws \Exception
      */
-    public function createConnection($dsn, array $config, array $options)
+    public function createConnection($dsn, #[\SensitiveParameter] array $config, array $options)
     {
         [$username, $password] = [
             $config['username'] ?? null,
@@ -68,7 +69,7 @@ class Connector
      * @param array $options
      * @return \PDO
      */
-    protected function createPdoConnection($dsn, $username, $password, $options)
+    protected function createPdoConnection($dsn, $username, #[\SensitiveParameter] $password, $options)
     {
         return new PDO($dsn, $username, $password, $options);
     }
@@ -85,13 +86,29 @@ class Connector
      *
      * @throws \Exception
      */
-    protected function tryAgainIfCausedByLostConnection(Throwable $e, $dsn, $username, $password, $options)
-    {
+    protected function tryAgainIfCausedByLostConnection(
+        Throwable $e,
+        $dsn,
+        $username,
+        #[\SensitiveParameter] $password,
+        $options
+    ) {
         if ($this->causedByLostConnection($e)) {
             return $this->createPdoConnection($dsn, $username, $password, $options);
         }
 
         throw $e;
+    }
+
+    protected function dsnValue(string $key, mixed $value): string
+    {
+        $value = (string)$value;
+
+        if (false !== \strpbrk($value, ";\0")) {
+            throw new InvalidArgumentException("The database configuration value [{$key}] cannot contain ';'.");
+        }
+
+        return $value;
     }
 
     /**
