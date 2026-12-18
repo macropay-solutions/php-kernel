@@ -52,9 +52,10 @@ class CommandsCacheCommand extends Command
 
             $php = \escapeshellarg(\PHP_BINARY);
             $run = \escapeshellarg($this->app->basePath('run'));
+            $name = \escapeshellarg($this->name);
 
             \pclose(\popen("{$php} {$run} commands:clear", 'r'));
-            \pclose(\popen("{$php} {$run} {$this->name} --is-retry", 'r'));
+            \pclose(\popen("{$php} {$run} {$name} --is-retry", 'r'));
 
             \clearstatcache();
 
