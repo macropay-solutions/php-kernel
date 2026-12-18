@@ -60,6 +60,77 @@ class RouteParameterDecodingTest extends TestCase
 
         $this->assertSame(404, $response->getStatusCode());
     }
+
+    public function testEncodedBackslashInSimpleRouteIsRejected(): void
+    {
+        $app = new Application();
+        $app->router->get('/users/{name}', 'RouteParameterDecodingTestController@show');
+
+        $response = $app->handle(Request::create('/users/a%5C%5C..%5C%5Cb', 'GET'));
+
+        $this->assertSame(404, $response->getStatusCode());
+    }
+
+    public function testEncodedBackslashInComplexDefaultParameterIsRejected(): void
+    {
+        $app = new Application();
+        $app->router->get('/files/{name}.{ext}', 'RouteParameterDecodingTestController@file');
+
+        $response = $app->handle(Request::create('/files/a%5C%5Cb.txt', 'GET'));
+
+        $this->assertSame(404, $response->getStatusCode());
+    }
+
+    public function testEncodedBackslashInGreedyParameterIsAllowed(): void
+    {
+        $app = new Application();
+        $app->router->get('/docs/{name:.+}', 'RouteParameterDecodingTestController@show');
+
+        $response = $app->handle(Request::create('/docs/a%5C%5Cb', 'GET'));
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('a\\\\b', $response->getContent());
+    }
+
+    public function testUnencodedBackslashInSimpleRouteIsRejected(): void
+    {
+        $app = new Application();
+        $app->router->get('/users/{name}', 'RouteParameterDecodingTestController@show');
+
+        $response = $app->handle($this->requestFromUri('/users/..\\secret'));
+
+        $this->assertSame(404, $response->getStatusCode());
+    }
+
+    public function testUnencodedBackslashInComplexDefaultParameterIsRejected(): void
+    {
+        $app = new Application();
+        $app->router->get('/files/{name}.{ext}', 'RouteParameterDecodingTestController@file');
+
+        $response = $app->handle($this->requestFromUri('/files/..\\secret.txt'));
+
+        $this->assertSame(404, $response->getStatusCode());
+    }
+
+    public function testUnencodedBackslashInGreedyParameterIsAllowed(): void
+    {
+        $app = new Application();
+        $app->router->get('/docs/{name:.+}', 'RouteParameterDecodingTestController@show');
+
+        $response = $app->handle($this->requestFromUri('/docs/a\\b'));
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('a\\b', $response->getContent());
+    }
+
+    private function requestFromUri(string $requestUri): Request
+    {
+        return new Request([], [], [], [], [], [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => $requestUri,
+            'SCRIPT_NAME' => '/index.php',
+        ]);
+    }
 }
 
 class RouteParameterDecodingTestController

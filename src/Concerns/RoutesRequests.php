@@ -185,7 +185,10 @@ trait RoutesRequests
 
                             foreach (($action['p'] ?? []) as $param => $regex) {
                                 if ($regex === Router::GENERAL_REGEX) {
-                                    if (\str_contains($combinedParams[$param], '/')) {
+                                    if (
+                                        \str_contains($combinedParams[$param], '/')
+                                        || \str_contains($combinedParams[$param], '\\')
+                                    ) {
                                         continue 2;
                                     }
 
@@ -275,9 +278,12 @@ trait RoutesRequests
             // FastRoute matches the raw (percent-encoded) path: decode the parameters like the routes tree does,
             // so they are the same for every route and handleFoundRoute() filters the decoded values
             foreach (($routeInfo[2] ?? []) as $name => $rawValue) {
+                $value = \rawurldecode($rawValue);
+                $regex = $routeInfo[1]['p'][$name] ?? Router::GENERAL_REGEX;
+
                 if (
-                    $rawValue !== ($value = \rawurldecode($rawValue))
-                    && 1 !== \preg_match($routeInfo[1]['p'][$name] ?? Router::GENERAL_REGEX, $value)
+                    ($regex === Router::GENERAL_REGEX && \str_contains($value, '\\'))
+                    || ($rawValue !== $value && 1 !== \preg_match($regex, $value))
                 ) {
                     throw new NotFoundHttpException();
                 }
