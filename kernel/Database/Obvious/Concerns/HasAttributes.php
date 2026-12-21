@@ -431,7 +431,7 @@ trait HasAttributes
             !\is_int($value) &&
             !\is_string($value) &&
             !($value instanceof \BackedEnum) &&
-            !(\is_array($value) && self::isArrayOfPrimitives($value))
+            !(\is_array($value) && static::isArrayOfPrimitives($value))
         ) {
             throw new \RuntimeException(\sprintf(
                 'Accessor for attribute "%s" on model "%s" must return int, string, \BackedEnum, array or null.' .
