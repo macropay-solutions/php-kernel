@@ -2,7 +2,6 @@
 
 namespace MacropaySolutions\Framework\Routing;
 
-use Closure as BaseClosure;
 use MacropaySolutions\Kernel\Contracts\Debug\ExceptionHandler;
 use MacropaySolutions\Kernel\Http\Request;
 use MacropaySolutions\Kernel\Pipeline\Pipeline as BasePipeline;
@@ -32,23 +31,6 @@ class Pipeline extends BasePipeline
                     return $this->handleException($passable, $e);
                 }
             };
-        };
-    }
-
-    /**
-     * Get the initial slice to begin the stack call.
-     *
-     * @param \Closure $destination
-     * @return \Closure
-     */
-    protected function prepareDestination(BaseClosure $destination)
-    {
-        return function ($passable) use ($destination) {
-            try {
-                return $destination($passable);
-            } catch (Throwable $e) {
-                return $this->handleException($passable, $e);
-            }
         };
     }
 

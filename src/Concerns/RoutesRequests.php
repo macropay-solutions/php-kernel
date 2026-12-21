@@ -146,77 +146,19 @@ trait RoutesRequests
         try {
             [$method, $pathInfo] = $this->parseIncomingRequest($request);
 
-            return $this->prepareResponse($this->sendRequestThroughPipeline(
-                $request,
-                $this->middleware,
-                function ($request) use ($method, $pathInfo) {
-                    if ($request !== ($this->instances[Request::class] ?? $this->resolveString('request'))) {
-                        $this->instance(Request::class, $request);
+            if ([] === $this->middleware || $this->shouldSkipMiddleware()) {
+                return $this->prepareResponse($this->seekRoute($request, $method, $pathInfo));
+            }
+
+            return $this->prepareResponse(
+                $this->sendRequestThroughPipeline(
+                    $request,
+                    $this->middleware,
+                    function ($request) use ($method, $pathInfo) {
+                        return $this->seekRoute($request, $method, $pathInfo);
                     }
-
-                    if (null !== ($route = $this->router->getRoutes()[$uri = $method . $pathInfo] ?? null)) {
-                        return $this->handleFoundRoute([true, $route['action'], []]);
-                    }
-
-                    $tmp = $this->router->getRoutesTree();
-                    $word = \strtok($uri, '/');
-                    $parameters = [];
-
-                    do {
-                        if (isset($tmp[$word])) {
-                            $tmp = $tmp[$word];
-
-                            continue;
-                        }
-
-                        if (isset($tmp['/'])) {
-                            $tmp = $tmp['/'];
-                            $parameters[] = \rawurldecode($word);
-
-                            continue;
-                        }
-
-                        break;
-                    } while (false !== $word = \strtok('/'));
-
-                    if ($word === false && isset($tmp['='])) {
-                        foreach ($tmp['='] as $action) {
-                            $combinedParams = \array_combine(\array_keys($action['p']), $parameters);
-
-                            foreach (($action['p'] ?? []) as $param => $regex) {
-                                if ($regex === Router::GENERAL_REGEX) {
-                                    if (
-                                        \str_contains($combinedParams[$param], '/')
-                                        || \str_contains($combinedParams[$param], '\\')
-                                    ) {
-                                        continue 2;
-                                    }
-
-                                    continue;
-                                }
-
-                                if (!\preg_match($regex, $combinedParams[$param])) {
-                                    continue 2;
-                                }
-                            }
-
-                            return $this->handleFoundRoute([
-                                true,
-                                $action,
-                                $combinedParams
-                            ]);
-                        }
-                    }
-
-                    if (isset($this->dispatcher) || [] !== $this->router->getComplexRoutes()) {
-                        return $this->handleDispatcherResponse(
-                            $this->createDispatcher()->dispatch($method, $pathInfo)
-                        );
-                    }
-
-                    return $this->sendExceptionToHandler(new NotFoundHttpException());
-                }
-            ));
+                )
+            );
         } catch (Throwable $e) {
             return $this->prepareResponse($this->sendExceptionToHandler($e));
         }
@@ -225,6 +167,11 @@ trait RoutesRequests
     public function resolveUser($guard = null): mixed
     {
         return $this->make('auth')->guard($guard)->user();
+    }
+
+    public function getCurrentRoute(): ?array
+    {
+        return $this->currentRoute ?? null;
     }
 
     /**
@@ -328,9 +275,7 @@ trait RoutesRequests
             throw new NotFoundHttpException();
         }
 
-        $request->setRouteResolver(function () {
-            return $this->currentRoute;
-        });
+        $request->setCallableRouteResolver([$this, 'getCurrentRoute']);
 
         // Pipe through route middleware...
         if ([] !== $this->foundRouteMiddleware || isset($action['middleware'])) {
@@ -495,11 +440,7 @@ trait RoutesRequests
      */
     protected function sendRequestThroughPipeline(FrameworkRequest $request, array $middleware, Closure $then): mixed
     {
-        if ([] !== $middleware && !$this->shouldSkipMiddleware()) {
-            return (new Pipeline($this))->send($request)->through($middleware)->then($then);
-        }
-
-        return $then($request);
+        return (new Pipeline($this))->send($request)->through($middleware)->then($then);
     }
 
     /**
@@ -539,5 +480,79 @@ trait RoutesRequests
         }
 
         return $response;
+    }
+
+    /**
+     * @throws \MacropaySolutions\Kernel\Contracts\Container\BindingResolutionException
+     * @throws \MacropaySolutions\Kernel\Contracts\Container\CircularDependencyException
+     * @throws \ReflectionException
+     */
+    protected function seekRoute(FrameworkRequest $request, string $method, string $pathInfo): mixed
+    {
+        if ($request !== ($this->instances[Request::class] ?? $this->resolveString('request'))) {
+            $this->instance(Request::class, $request);
+        }
+
+        if (null !== ($route = $this->router->getRoutes()[$uri = $method . $pathInfo] ?? null)) {
+            return $this->handleFoundRoute([true, $route['action'], []]);
+        }
+
+        $tmp = $this->router->getRoutesTree();
+        $word = \strtok($uri, '/');
+        $parameters = [];
+
+        do {
+            if (isset($tmp[$word])) {
+                $tmp = $tmp[$word];
+
+                continue;
+            }
+
+            if (isset($tmp['/'])) {
+                $tmp = $tmp['/'];
+                $parameters[] = \rawurldecode($word);
+
+                continue;
+            }
+
+            break;
+        } while (false !== $word = \strtok('/'));
+
+        if ($word === false && isset($tmp['='])) {
+            foreach ($tmp['='] as $action) {
+                $combinedParams = \array_combine(\array_keys($action['p']), $parameters);
+
+                foreach (($action['p'] ?? []) as $param => $regex) {
+                    if ($regex === Router::GENERAL_REGEX) {
+                        if (
+                            \str_contains($combinedParams[$param], '/')
+                            || \str_contains($combinedParams[$param], '\\')
+                        ) {
+                            continue 2;
+                        }
+
+                        continue;
+                    }
+
+                    if (!\preg_match($regex, $combinedParams[$param])) {
+                        continue 2;
+                    }
+                }
+
+                return $this->handleFoundRoute([
+                    true,
+                    $action,
+                    $combinedParams
+                ]);
+            }
+        }
+
+        if (isset($this->dispatcher) || [] !== $this->router->getComplexRoutes()) {
+            return $this->handleDispatcherResponse(
+                $this->createDispatcher()->dispatch($method, $pathInfo)
+            );
+        }
+
+        return $this->sendExceptionToHandler(new NotFoundHttpException());
     }
 }

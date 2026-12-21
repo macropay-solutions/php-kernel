@@ -63,7 +63,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
     /**
      * The route resolver callback.
      *
-     * @var \Closure
+     * @var \Closure|array
      */
     protected $routeResolver;
 
@@ -847,7 +847,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
 
         $request->setCallableUserResolver($from->getActualUserResolver());
 
-        $request->setRouteResolver($from->getRouteResolver());
+        $request->setCallableRouteResolver($from->getActualRouteResolver());
 
         return $request;
     }
@@ -995,7 +995,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
      */
     public function route($param = null, $default = null)
     {
-        $route = $this->getRouteResolver()();
+        $route = $this->getActualRouteResolver()();
 
         if (null === $param) {
             return $route;
@@ -1075,13 +1075,23 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
     }
 
     /**
+     * Get the actual route resolver callback.
+     */
+    public function getActualRouteResolver(): \Closure|array
+    {
+        return $this->routeResolver ?? static fn() => null;
+    }
+
+    /**
      * Get the route resolver callback.
      *
      * @return \Closure
      */
     public function getRouteResolver()
     {
-        return $this->routeResolver ?: static fn() => null;
+        $resolver = $this->getActualRouteResolver();
+
+        return $resolver instanceof \Closure ? $resolver : \Closure::fromCallable($resolver);
     }
 
     /**
@@ -1091,6 +1101,16 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
      * @return $this
      */
     public function setRouteResolver(Closure $callback)
+    {
+        $this->routeResolver = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Set the route resolver callable.
+     */
+    public function setCallableRouteResolver(array|\Closure $callback): static
     {
         $this->routeResolver = $callback;
 
