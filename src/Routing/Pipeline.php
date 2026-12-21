@@ -5,7 +5,6 @@ namespace MacropaySolutions\Framework\Routing;
 use MacropaySolutions\Kernel\Contracts\Debug\ExceptionHandler;
 use MacropaySolutions\Kernel\Http\Request;
 use MacropaySolutions\Kernel\Pipeline\Pipeline as BasePipeline;
-use Throwable;
 
 /**
  * This extended pipeline catches any exceptions that occur during each slice.
@@ -15,33 +14,14 @@ use Throwable;
 class Pipeline extends BasePipeline
 {
     /**
-     * Get a Closure that represents a slice of the application onion.
-     *
-     * @return \Closure
-     */
-    protected function carry()
-    {
-        return function ($stack, $pipe) {
-            return function ($passable) use ($stack, $pipe) {
-                try {
-                    $slice = parent::carry();
-
-                    return ($slice($stack, $pipe))($passable);
-                } catch (Throwable $e) {
-                    return $this->handleException($passable, $e);
-                }
-            };
-        };
-    }
-
-    /**
      * Handle the given exception.
      *
      * @param mixed $passable
      * @param \Throwable $e
      * @return mixed
+     * @throws \Throwable
      */
-    protected function handleException($passable, Throwable $e)
+    protected function handleException($passable, \Throwable $e)
     {
         if (!$this->container->bound(ExceptionHandler::class) || !$passable instanceof Request) {
             throw $e;
