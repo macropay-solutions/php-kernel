@@ -422,7 +422,7 @@ trait HasAttributes
     /**
      * Get the value of an attribute using its mutator.
      */
-    protected function mutateAttribute(string $key, mixed $value): null|string|int|\BackedEnum
+    protected function mutateAttribute(string $key, mixed $value): null|string|int|\BackedEnum|array
     {
         $value = $this->resolveSegregatedAccessorClosure($key)->call($this, $value);
 
@@ -430,10 +430,11 @@ trait HasAttributes
             isset($value) &&
             !\is_int($value) &&
             !\is_string($value) &&
-            !($value instanceof \BackedEnum)
+            !($value instanceof \BackedEnum) &&
+            !(\is_array($value) && self::isArrayOfPrimitives($value))
         ) {
             throw new \RuntimeException(\sprintf(
-                'Accessor for attribute "%s" on model "%s" must return int, string, \BackedEnum, or null.' .
+                'Accessor for attribute "%s" on model "%s" must return int, string, \BackedEnum, array or null.' .
                     'Returned "%s". ' .
                     'Mutable objects are strictly forbidden to prevent state-synchronization flaws.',
                 $key,
@@ -445,10 +446,21 @@ trait HasAttributes
         return $value;
     }
 
+    protected static function isArrayOfPrimitives(array $value): bool
+    {
+        foreach ($value as $element) {
+            if (null !== $element && !\is_int($element) && !\is_string($element)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /**
      * Get the value of an attribute using its mutator for array conversion.
      */
-    protected function mutateAttributeForArray(string $key, mixed $value): null|string|int
+    protected function mutateAttributeForArray(string $key, mixed $value): null|string|int|array
     {
         $value = $this->mutateAttribute($key, $value);
 

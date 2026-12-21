@@ -121,9 +121,26 @@ class StrictModelTest extends ApplicationTestCase
         $article = new BrokenArticle();
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('must return int, string, \BackedEnum, or null');
+        $this->expectExceptionMessage('must return int, string, \BackedEnum, array or null');
 
         $article->meta;
+    }
+
+    public function test_an_accessor_returning_an_array_of_primitives_is_kept(): void
+    {
+        $article = new Article();
+
+        $this->assertSame(['a', 1, null], $article->tags);
+    }
+
+    public function test_an_accessor_returning_an_array_that_contains_an_object_is_rejected(): void
+    {
+        $article = new BrokenArticle();
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('must return int, string, \BackedEnum, array or null');
+
+        $article->bad_array;
     }
 
     public function test_a_mutator_storing_an_object_is_rejected(): void

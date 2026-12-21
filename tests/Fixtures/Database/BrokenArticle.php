@@ -17,6 +17,7 @@ class BrokenArticle extends Model
     {
         return [
             'meta' => fn() => new \stdClass(),
+            'bad_array' => fn() => ['ok', new \stdClass()],
         ];
     }
 

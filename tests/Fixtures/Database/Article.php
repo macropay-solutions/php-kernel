@@ -31,6 +31,7 @@ class Article extends Model
     {
         return [
             'headline' => fn() => \strtoupper((string)$this->getAttributeValue('title')),
+            'tags' => fn() => ['a', 1, null],
         ];
     }
 
