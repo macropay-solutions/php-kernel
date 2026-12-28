@@ -115,11 +115,16 @@ class DiscoverAutowiring
                     continue;
                 }
 
-                if (!$reflectionClass->isInstantiable()) {
+                $instantiable = $reflectionClass->isInstantiable();
+
+                if (!$instantiable && ($reflectionClass->isInterface() || $reflectionClass->isTrait())) {
                     continue;
                 }
 
-                $classMethodMap[$classFqn]['__construct'] ??= [];
+                if ($instantiable) {
+                    $classMethodMap[$classFqn]['__construct'] ??= [];
+                }
+
                 $all = isset($methods['*']);
 
                 foreach ($reflectionClass->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
@@ -127,6 +132,10 @@ class DiscoverAutowiring
                         !isset($missingMethods[$methodName = $method->getName()])
                         && !$all
                     ) {
+                        continue;
+                    }
+
+                    if (!$instantiable && (!$method->isStatic() || $method->isAbstract())) {
                         continue;
                     }
 
@@ -140,7 +149,10 @@ class DiscoverAutowiring
                 }
 
                 /** avoid polluting cache with dead strings */
-                if (isset($bindings[$classFqn]) || isset($bindings[$app->getAlias($classFqn)])) {
+                if (
+                    isset($classMethodMap[$classFqn])
+                    && (isset($bindings[$classFqn]) || isset($bindings[$app->getAlias($classFqn)]))
+                ) {
                     unset($classMethodMap[$classFqn]['__construct']);
 
                     if ($classMethodMap[$classFqn] === []) {

@@ -233,6 +233,16 @@ class Router
             $action['uses'] = $this->arrayCallableToUses($action['uses']);
         }
 
+        if (true === ($action['static'] ?? null)) {
+            if (!\is_callable(\str_replace('@', '::', $action['uses']))) {
+                throw new \InvalidArgumentException('A static route uses must be callable: [Controller::class, \'method\'].');
+            }
+
+            if ($this->app->hasMethodBindings() && $this->app->hasMethodBinding($action['uses'])) {
+                throw new \InvalidArgumentException('A static route cannot use a method binding: ' . $action['uses']);
+            }
+        }
+
         $uri = '/' . trim($uri, '/');
 
         if (isset($action['as'])) {

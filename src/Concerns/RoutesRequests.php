@@ -322,6 +322,12 @@ trait RoutesRequests
             throw new RuntimeException('Unable to resolve route handler.');
         }
 
+        // a static route calls the static action without building the controller, so the
+        // constructor and the controller's per-method middleware are skipped; route/group middleware still runs
+        if (true === ($routeInfo[1]['static'] ?? null)) {
+            return $this->callControllerCallable($callable, $routeInfo[2]);
+        }
+
         $callable[0] = $this->make($callable[0]);
 
         if ($callable[0] instanceof FrameworkController) {
